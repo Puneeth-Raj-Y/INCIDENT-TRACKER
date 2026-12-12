@@ -163,3 +163,30 @@
 - **My changes / corrections:** TODO
 - **Final outcome:** TODO
 - **Commit:** TODO
+### Entry 8: Phase 6 — Frontend foundation (scaffold, Axios layer, incidents list)
+
+- **Activity type:** Component development
+- **Goal:** Complete the Vite React scaffold, add React Router, the Axios instance (base URL from `VITE_API_URL`) with an error/backend-down interceptor, all incident API functions, reusable components, and the Incidents list page with filters, pagination, and loading/empty/error states.
+- **What I asked Code0:** Build Phase 6 per spec: bootable Vite app, router, Axios layer with error interceptor, API functions, reusable badges/loader/error components, and the list page (status/severity/service filters, pagination, loading/empty/error states, UI must clearly say when the backend is down). Plain CSS, no UI library. Dashboard/create/detail stay as route placeholders until Phase 7.
+- **What Code0 produced:**
+  - Scaffold: `client/vite.config.js` (React plugin), `client/index.html`, `client/src/main.jsx` (root + `BrowserRouter`), `client/src/index.css` (plain CSS: layout/nav, stat cards, filter/form controls, buttons, data table, severity/status badge colors, spinner/empty/error states, pagination, plus detail/timeline classes reserved for Phase 7), `client/.env.example` (`VITE_API_URL=http://localhost:5000/api`). `npm install` added 90 packages (`npm audit` noted 2 moderate + 2 high findings — not addressed this phase).
+  - `client/src/api/axios.js` — one shared instance: `baseURL` from `import.meta.env.VITE_API_URL` (fallback `http://localhost:5000/api`), 15s timeout. Response **error interceptor** normalizes every failure into one shape: no `error.response` (backend unreachable) → rejects with an `Error` flagged `isNetworkError = true` and message "Cannot reach the server. Is the backend running? …"; server errors → reject with the server's `message`, `status`, and `errors` (`[{field, message}]`) attached, `isNetworkError = false`. Pages therefore handle exactly one error shape.
+  - `client/src/api/incidents.js` — `listIncidents({status, severity, service, page, limit})` (only provided params sent), `getIncident`, `createIncident`, `editIncident`, `changeIncidentStatus`, `addIncidentUpdate`, `deleteIncident`, `getStats`; each unwraps the `{success, data}` envelope and returns `data`. Only `listIncidents` is consumed this phase; the rest are exercised in Phase 7.
+  - `client/src/components/SeverityBadge.jsx` / `StatusBadge.jsx` — color pills driven by CSS classes (P1 dark red → P4 grey; open red, investigating amber, resolved green). `Loader.jsx` — spinner + accessible status label. `ErrorMessage.jsx` — alert banner; on `isNetworkError` it leads with "Cannot reach the server — is the backend running?" plus how to start the API and check `VITE_API_URL`; renders server `errors` as a `field: message` list when present.
+  - `client/src/App.jsx` — header nav (Dashboard `/`, Incidents `/incidents`, New incident `/incidents/new`) with active-route styling; routes: `/incidents` real, `/` + `/incidents/new` + `/incidents/:id` + `*` placeholders so navigation never 404s before Phase 7.
+  - `client/src/pages/IncidentsPage.jsx` — status + severity selects and a service text input; changing any filter resets `page` to 1; `useEffect` fetch with a cancellation flag (stale responses ignored); renders `Loader` while loading, `ErrorMessage` on failure, an empty state ("No incidents match the current filters" / "No incidents yet" + clear-filters action), else a table (title links to `/incidents/:id`, service, badges, created date) and a Previous/Next pager ("Page X of Y (N incidents)") shown only when `totalPages > 1`. Page size stays at the API default (20).
+- **Key logic explained:** The interceptor is the one place that knows about Axios' messy error shapes; everything downstream gets a plain `Error` with `message`, optional `errors`, and an `isNetworkError` flag — so "backend down" is a deliberate, testable branch instead of an accident of `undefined` access. Filters live in component state and refetch via `useEffect`; resetting to page 1 on filter change avoids landing on a page that no longer exists. The fetch's cancellation flag prevents an older, slower response from overwriting newer filter results.
+- **Risks / things to double-check:**
+  - `VITE_API_URL` must match the server's actual port — copy `client/.env.example` to `client/.env` (`.env.local` also works); if the server runs on 5001, set `VITE_API_URL=http://localhost:5001/api`. The fallback assumes the spec default 5000.
+  - CORS: the server allows the `CLIENT_URL` origin (default `http://localhost:5173`) — Vite's default port, so abnormal only if port 5173 is taken and Vite picks another.
+  - Filters are component state, not URL search params — refresh/share loses them. Phase 8 candidate if reviewers ask.
+  - `hooks/` and `utils/` folders remain empty this phase (fetch logic is local to the page); extract a `useIncidents` hook in Phase 8 if Phase 7 pages duplicate it.
+- **How to verify:**
+  1. `cd client && npm install && npm run build` → build succeeds (verified by Code0 this phase: Vite build passed, JS ≈ 232 kB / gzip ≈ 78 kB).
+  2. `cd server && node seed.js` (or create incidents via API), then `npm run dev` in `server/`.
+  3. `cd client && npm run dev` → open `http://localhost:5173/incidents` → seeded incidents render with severity/status badges; change the status, severity and service filters (list narrows, page reset to 1); page through results with Previous/Next; click a title (detail placeholder shows until Phase 7).
+  4. Stop the server, reload `/incidents` → the "Cannot reach the server — is the backend running?" banner appears instead of a blank page.
+- **Verified by me:** TODO
+- **My changes / corrections:** TODO
+- **Final outcome:** TODO
+- **Commit:** TODO
