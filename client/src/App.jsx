@@ -1,15 +1,15 @@
 import { NavLink, Route, Routes } from 'react-router-dom';
+import DashboardPage from './pages/DashboardPage.jsx';
 import IncidentsPage from './pages/IncidentsPage.jsx';
+import CreateIncidentPage from './pages/CreateIncidentPage.jsx';
+import IncidentDetailPage from './pages/IncidentDetailPage.jsx';
 
-// Phase 6: the incidents list is real; Dashboard, Create and Detail pages
-// arrive in Phase 7. Their routes render placeholders for now so navigation
-// never 404s mid-phase.
-function PlaceholderPage({ title, note }) {
+function NotFoundPage() {
   return (
     <div>
-      <h1 className="page-title">{title}</h1>
+      <h1 className="page-title">Not found</h1>
       <div className="empty-state">
-        <p>{note}</p>
+        <p>That page does not exist.</p>
       </div>
     </div>
   );
@@ -49,38 +49,11 @@ export default function App() {
 
       <main className="app-main">
         <Routes>
-          <Route
-            path="/"
-            element={
-              <PlaceholderPage
-                title="Dashboard"
-                note="Stats cards and open incidents arrive in the next phase."
-              />
-            }
-          />
+          <Route path="/" element={<DashboardPage />} />
           <Route path="/incidents" element={<IncidentsPage />} />
-          <Route
-            path="/incidents/new"
-            element={
-              <PlaceholderPage
-                title="New incident"
-                note="The create form arrives in the next phase."
-              />
-            }
-          />
-          <Route
-            path="/incidents/:id"
-            element={
-              <PlaceholderPage
-                title="Incident detail"
-                note="The detail page with status controls and timeline arrives in the next phase."
-              />
-            }
-          />
-          <Route
-            path="*"
-            element={<PlaceholderPage title="Not found" note="That page does not exist." />}
-          />
+          <Route path="/incidents/new" element={<CreateIncidentPage />} />
+          <Route path="/incidents/:id" element={<IncidentDetailPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
     </div>
