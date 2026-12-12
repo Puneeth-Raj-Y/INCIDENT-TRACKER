@@ -132,3 +132,34 @@
 - **My changes / corrections:** TODO
 - **Final outcome:** TODO
 - **Commit:** TODO
+### Entry 7: Phase 5 — Backend testing (+ errorHandler Zod fix)
+
+- **Activity type:** Testing (with a Debugging fix found by the tests)
+- **Goal:** Build the Jest + Supertest + mongodb-memory-server suite covering create (valid/invalid), invalid id, valid and invalid transitions, resolve without note, add update, filtering, and stats with known data; fix any real bug the suite exposes.
+- **What I asked Code0:** Write the five suites in `server/tests/` against an in-memory MongoDB (never the Atlas `MONGO_URI`), run `npm test`, report the real result. When the suite exposed a bug (Zod validation failures returning 500 instead of 400), fix `errorHandler.js` only: detect `ZodError` via `instanceof` before the 500 fallback, respond 400 with `{ success:false, message:"Validation failed", errors:[{ field, message }] }` built from `err.issues`, keep the Mongoose/AppError/CastError/500 branches working. Then fix the two test lines that read `e.path` to read `e.field` (expected values unchanged) and add one test covering the Mongoose ValidationError branch.
+- **What Code0 produced:**
+  - `server/package.json` / `package-lock.json` — added devDependencies `jest` ^29.7.0 and `supertest` ^7.0.0 (`mongodb-memory-server` ^12.0.0 was already declared).
+  - `server/tests/setup.js` — shared harness: `MongoMemoryServer.create()` + mongoose connect in `beforeAll`, `Incident.deleteMany({})` in `afterEach` for isolation, disconnect/stop in `afterAll`; 60s timeout for the first-run mongod binary download; never reads `MONGO_URI`.
+  - `server/tests/incidents.test.js` — create valid (201 + defaults) / invalid (missing title, short title, bad severity, resolved-on-create without note), get-by-id, malformed id 404, unknown ObjectId 404, edit (incl. empty body 400), delete + later 404, empty-list pagination, plus the Mongoose-branch test (below).
+  - `server/tests/transitions.test.js` — all valid paths (open→investigating, open→resolved with note + resolvedAt + updates auto-append, investigating→resolved, resolved→investigating reopen clearing resolvedAt/note), invalid (investigating→open, resolved→open, open→open → 400), resolve without/blank note → 400.
+  - `server/tests/updates.test.js` — append timeline entry, empty/missing/>1000-char message 400, valid `statusChange` changes status, invalid `statusChange` 400, invalid ObjectId 404.
+  - `server/tests/filtering.test.js` — `?status=`/`?severity=`/`?service=` filters, combined filters, newest-first ordering, `?page=`/`?limit=` + `total`/`totalPages`.
+  - `server/tests/stats.test.js` — known data (45min + 30min resolved) → `avgTimeToResolveMinutes: 37.5` with byStatus/bySeverity counts; zero-resolved → `null`; empty DB → zeroed counts + `null`.
+  - `server/src/middleware/errorHandler.js` (the bug fix) — added `const { ZodError } = require('zod')` and an `err instanceof ZodError` branch before the Mongoose branch: 400 "Validation failed" with `errors` from `err.issues` as `{ field: issue.path.join('.'), message }`. Also fixed the pre-existing Mongoose branch body (it called `.map` on `err.errors`, which is an object keyed by field — that would have thrown) to `Object.entries(...)` mapped to the same `{ field, message }` contract. AppError/CastError/duplicate-key/malformed-JSON/500 branches and the production no-stack behavior unchanged.
+  - Test-only corrections (no app code): `incidents.test.js:66` and `transitions.test.js:117` changed `e.path` → `e.field` (expected value `'resolutionNote'` unchanged, assertions not weakened); new test "maps a Mongoose validation failure to 400 with { field, message } errors" — `Incident.create` with severity `P9` bypasses Zod and throws a real Mongoose `ValidationError`, which is passed through `errorHandler` and asserted to produce 400 with `errors[].field` containing `'severity'`.
+- **Key logic explained:**
+  - **Why 500 happened:** `validate()` correctly forwards Zod failures with `next(err)` (it never responds itself), but `errorHandler` matched `err.name === 'ValidationError'` — Mongoose's error name. Zod's is `'ZodError'` (verified live against the installed zod@3.25.76), so every validation failure fell through to the catch-all 500. Result before fix: 28 passed / 10 failed; all 10 were validation cases expecting 400.
+  - **Two validation layers, two branches:** Zod validates at the request boundary (shape, lengths, cross-field rules like "resolutionNote required when resolving") and produces friendly field-by-field 400s before the controller runs. Mongoose validates at the schema/storage level (enums, required fields) for anything that reaches the database — including code paths that bypass the API. Different libraries, different error shapes (`err.issues` array vs. `err.errors` object keyed by field), hence separate branches that normalize both to `{ field, message }`.
+  - **Test isolation:** each suite file gets its own in-memory server; `deleteMany` between tests keeps cases independent; the app is imported without listening (the Phase 1 app/server split), so Supertest drives it directly.
+- **Risks / things to double-check:**
+  - First `npm test` on a fresh machine downloads a `mongod` binary (slow, needs network). On this managed Windows machine Device Guard initially blocked the binary (`spawn UNKNOWN`); it later ran fine in-session — if `spawn UNKNOWN` recurs, run the suite in an unrestricted terminal/Codespace.
+  - The Mongoose-branch test calls the handler directly with a mock `res` (there is no HTTP route that reaches Mongoose validation without Zod catching it first — by design). It proves the handler's mapping, not an endpoint behaviour.
+  - `errorHandler` in production omits the `errors` array entirely (only `message`) — the tests run with `NODE_ENV` unset, so they assert the development body. Confirm production behaviour matches the spec's error shape if deployed.
+- **How to verify:**
+  1. `cd server && npm install && npm test` → expect **Test Suites: 5 passed, 5 total; Tests: 39 passed, 39 total** (38 spec tests + 1 Mongoose-branch test).
+  2. Manual spot-check: `POST /api/incidents` with a 3-character `title` → expect **400** `{success:false, message:"Validation failed", errors:[{field:"title", message:"..."}]}` (before the fix this returned 500).
+  3. Break-a-rule demo: temporarily remove `'investigating'` from `ALLOWED_TRANSITIONS.open` in `server/src/utils/allowedTransitions.js` → the `open -> investigating` test in `transitions.test.js` fails; revert the change afterwards.
+- **Verified by me:** TODO
+- **My changes / corrections:** TODO
+- **Final outcome:** TODO
+- **Commit:** TODO
