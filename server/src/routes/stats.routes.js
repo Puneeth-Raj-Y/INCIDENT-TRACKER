@@ -4,7 +4,7 @@ const asyncHandler = require('../utils/asyncHandler');
 
 const router = express.Router();
 
-// Route: GET /stats (mounted at /api in app.js)
+// Route: GET / (mounted at /api/stats in app.js)
 router.get('/', asyncHandler(statsController.getStats));
 
 module.exports = router;

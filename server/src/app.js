@@ -27,9 +27,6 @@ app.use('/api/health', healthRouter);
 app.use('/api/incidents', incidentRouter);
 
 // Stats API (single aggregation endpoint)
-app.use('/api/stats', require('./routes/stats.routes'));
-
-// Stats API
 app.use('/api/stats', statsRouter);
 
 // 404 handler for unknown routes (must be after all routes)
