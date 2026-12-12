@@ -190,3 +190,30 @@
 - **My changes / corrections:** TODO
 - **Final outcome:** TODO
 - **Commit:** TODO
+### Entry 9: Phase 7 — Frontend features (dashboard, create form, incident detail)
+
+- **Activity type:** Component development
+- **Goal:** Replace the Phase 6 placeholders with the real dashboard (stats cards + open incidents), create form (client-side validation mirroring the backend, server errors shown), and incident detail page (info, status controls showing only valid next statuses, resolution note required when resolving, timeline, add-update form).
+- **What I asked Code0:** Build Phase 7 per spec, reusing the Phase 6 Axios layer/components and `.detail-*`/`.timeline` CSS: shared constants, dashboard, create, detail, routing — with client validation mirroring the backend and backend-down handling intact.
+- **What Code0 produced:**
+  - `client/src/utils/constants.js` — `SEVERITIES`, `STATUSES`, and `VALID_NEXT_STATUSES` (`open → [investigating, resolved]`, `investigating → [resolved]`, `resolved → [investigating]`) mirroring `server/src/utils/allowedTransitions.js` (comment: keep in sync; the server stays the source of truth), plus `getValidNextStatuses(status)`.
+  - `client/src/pages/DashboardPage.jsx` — parallel `getStats()` + `listIncidents({status:'open'})` fetch with cancellation flag; stat cards for status counts, severity counts, and average time-to-resolve (`avgTimeToResolveMinutes`, shown as "`x` min" or "—" when `null`); "Open incidents" table (title links, service, severity badge, created date) with empty state; `Loader`/`ErrorMessage` states.
+  - `client/src/pages/CreateIncidentPage.jsx` — controlled form (title, service, severity, description) with `validateCreateForm()` mirroring `createIncidentSchema` exactly (title required 5–120 chars, description max 2000, service required, severity P1–P4) and backend-matching messages inline (`.form-error`), blocking submit; on submit calls `createIncident` and navigates to `/incidents/:id`; server validation errors (`error.errors`) and backend-down failures render via `ErrorMessage`; submit disables as "Creating…" while in flight.
+  - `client/src/pages/IncidentDetailPage.jsx` — loads via `getIncident(id)` (`Loader`, `ErrorMessage` on 404/backend-down); info section (service, badges, created/updated/resolved-at dates, description, resolution note); **status controls rendered only for `getValidNextStatuses(current)`** — open → "Start investigating"/"Resolve incident", investigating → "Resolve incident", resolved → "Reopen (move to investigating)"; selecting Resolve reveals a required resolution-note textarea with Confirm disabled until non-empty (mirrors the backend superRefine), confirm calls `changeIncidentStatus` and replaces state from the response (status, `resolvedAt`, auto-appended timeline entry all come back); server 400s shown via `ErrorMessage`; timeline renders `updates` with status-change markers; add-update form (message 1–1000 chars client-checked, optional `statusChange` limited to valid next statuses) refreshes state from the response; delete with `window.confirm` → navigate to `/incidents`.
+  - `client/src/App.jsx` — placeholders replaced with the three real pages; `*` NotFound placeholder kept in a dedicated component.
+- **Key logic explained:** The client-side transition map decides which buttons *exist*; the server decides what's *allowed* — if they ever drift, the server's 400 is shown to the user, so a stale client copy degrades to a clear error, never to corrupt state. Resolve is a two-step interaction (choose → note → confirm) because the backend requires `resolutionNote` exactly when `status` becomes `resolved`; disabling Confirm until the trimmed note is non-empty mirrors that rule before any request is sent. Every mutation (status change, add-update) refreshes local state from the server's returned incident rather than patching locally, so `resolvedAt` clearing on reopen and the auto-appended timeline entries stay consistent with the database by construction.
+- **Risks / things to double-check:**
+  - `VALID_NEXT_STATUSES` is a client-side mirror — if the backend map changes, update `constants.js` too (the server error message is the safety net).
+  - The `.char-count` hint class used by the two forms could not be appended to `index.css` during this phase (exact-match edit failures on the file) — the counters render with default styling until the class is added; no functional impact.
+  - `VITE_API_URL`/CORS caveats from Phase 6 still apply; backend-down states cover the failure path on every page.
+  - No edit form on the detail page this phase (out of Phase 7 scope) — `editIncident` remains in the API layer for Phase 8 if wanted.
+- **How to verify:**
+  1. `cd client && npm run build` → succeeds (verified by Code0 this phase: Vite build passed, 104 modules, JS ≈ 242 kB / gzip ≈ 80 kB).
+  2. Server running + seeded (`node seed.js`, `npm run dev`): open `/` → stat cards match `GET /api/stats` numbers and the open-incidents table lists open items; average shows "—" if nothing is resolved yet.
+  3. `/incidents/new` submitted empty → inline client errors, no request sent; a valid submit lands on the new incident's detail page.
+  4. Detail page: open → "Start investigating" changes status and appends a timeline entry; Resolve stays disabled until a note is typed, then resolves (resolved-at + note shown); Reopen clears both; add-update posts to the timeline (optionally with a valid status change); delete (confirm) returns to the list.
+  5. Stop the server and reload any page → the backend-down banner appears (no blank/crashed page).
+- **Verified by me:** TODO
+- **My changes / corrections:** TODO
+- **Final outcome:** TODO
+- **Commit:** TODO
