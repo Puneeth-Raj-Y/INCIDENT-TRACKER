@@ -3,7 +3,16 @@
 ## Summary Table
 | # | Phase | Activity type | What Code0 did | Files | Verified by me | My changes | Commit |
 |---|-------|---------------|----------------|-------|----------------|------------|--------|
-|
+| 1 | Phase 1 | Planning / Architecture | Folder structure, split package.json files, app/server split, DB config, health route, env examples, gitignore, log started | `server/package.json`, `client/package.json`, `server/src/app.js`, `server/server.js`, `server/src/config/db.js`, `.gitignore`, `CODE0_LOG.md` | TODO | TODO | TODO |
+| 2 | Phase 2 (adjunct) | Debugging | `/api/health` now reports real Mongoose connection state (200 connected / 503 degraded) | `server/src/controllers/health.controller.js`, `server/src/routes/health.routes.js` | TODO | TODO | TODO |
+| 3 | Phase 2 | Data modelling | Incident schema + embedded updates, indexes, Zod validators with cross-field rules, transition map | `server/src/models/Incident.js`, `server/src/validators/incident.validators.js`, `server/src/utils/allowedTransitions.js` | TODO | TODO | TODO |
+| 4 | Phase 3 | API development | Full CRUD + status/add-update endpoints, central error handler, validation middleware, 404 handler | `server/src/controllers/incident.controller.js`, `server/src/routes/incident.routes.js`, `server/src/middleware/*`, `server/src/utils/AppError.js` | TODO | TODO | TODO |
+| 5 | Phase 4 | API aggregation | `GET /api/stats` via one `$facet` aggregation (byStatus, bySeverity, avg minutes) + deterministic seed | `server/src/controllers/stats.controller.js`, `server/src/routes/stats.routes.js`, `server/seed.js` | TODO | TODO | TODO |
+| 6 | Phase 4 fix | Debugging | Seed routed through shared `connectDB()` so the SRV-DNS workaround in `db.js` applies — fixed `querySrv ECONNREFUSED` | `server/seed.js` (config `db.js` unchanged) | TODO | TODO | TODO |
+| 7 | Phase 5 | Testing (+ debugging) | 39-test Jest/Supertest/in-memory-Mongo suite; suite caught the Zod-500 bug, `errorHandler.js` fixed to return 400 `{field,message}`; Mongoose-branch coverage test added | `server/tests/*`, `server/package.json`, `server/src/middleware/errorHandler.js` | TODO | TODO | TODO |
+| 8 | Phase 6 | Component development | Vite/React scaffold completed, Axios instance + error interceptor (backend-down detection), all API functions, badges/Loader/ErrorMessage, list page with filters/pagination/states | `client/vite.config.js`, `client/index.html`, `client/src/main.jsx`, `client/src/index.css`, `client/src/api/*`, `client/src/components/*`, `client/src/pages/IncidentsPage.jsx`, `client/src/App.jsx` | TODO | TODO | TODO |
+| 9 | Phase 7 | Component development | Dashboard (stats cards + open incidents), create form (client validation mirroring backend), detail page (valid-only status controls, required resolve note, timeline, add-update, delete) | `client/src/pages/DashboardPage.jsx`, `client/src/pages/CreateIncidentPage.jsx`, `client/src/pages/IncidentDetailPage.jsx`, `client/src/utils/constants.js`, `client/src/App.jsx` | TODO | TODO | TODO |
+| 10 | Phase 8 | Documentation | Root README + `server/.env.example`, polish (dedupe stats mount, port 5000 default, `.char-count` CSS), full re-verification (39/39 tests, clean build, secrets check) | `README.md`, `server/.env.example`, `server/src/app.js`, `server/src/routes/stats.routes.js`, `server/server.js`, `client/src/index.css` | TODO | TODO | TODO |
 
 ## Detailed Entries
 
@@ -213,6 +222,31 @@
   3. `/incidents/new` submitted empty → inline client errors, no request sent; a valid submit lands on the new incident's detail page.
   4. Detail page: open → "Start investigating" changes status and appends a timeline entry; Resolve stays disabled until a note is typed, then resolves (resolved-at + note shown); Reopen clears both; add-update posts to the timeline (optionally with a valid status change); delete (confirm) returns to the list.
   5. Stop the server and reload any page → the backend-down banner appears (no blank/crashed page).
+- **Verified by me:** TODO
+- **My changes / corrections:** TODO
+- **Final outcome:** TODO
+- **Commit:** TODO
+
+### Entry 10: Phase 8 — Final close-out (README, env, polish, verification)
+
+- **Activity type:** Documentation
+- **Goal:** Complete the README and env examples, verify CORS/no-secrets, apply the remaining polish (duplicate `/api/stats` mount, port default, `.char-count` CSS), re-run the full verification (tests + build + secrets), and close out the log.
+- **What I asked Code0:** Phase 8 per spec: README with setup/env/features/API/test-report/limitations/decisions; finish `.env.example` files; CORS + no-secrets check; polish leftovers; confirm build/tests; final log entry with TODO fields left blank + growth summary.
+- **What Code0 produced:**
+  - `README.md` (root, new) — overview, stack table, prerequisites, numbered setup (install both packages, copy env examples, seed, run server on 5000 + client on 5173), env-var tables for server and client, feature list, full API summary table (endpoints, bodies, error envelope `{success:false, message, errors?:[{field,message}]}`, status rules), test report (39/39 across the 5 suites, how to run, first-run binary-download note), known limitations (no auth, CORS `*` fallback when `CLIENT_URL` unset, state-only filters, client transition-map mirror, rounding, no frontend tests, seed wipes collection), key design decisions (app/server split, two validation layers, transition map, embedded updates, `$facet` stats, shared `connectDB`, Axios interceptor normalization, plain CSS, conventional commits), project tree, and a pointer back to this log. Every claim was cross-checked against the controllers/error handler/routes before writing.
+  - `server/.env.example` (new) — `MONGO_URI` (Atlas + local forms, both placeholder-only), `PORT=5000` with the 5001 busy-port hint, `CLIENT_URL=http://localhost:5173`, `NODE_ENV`, and a never-commit warning. `client/.env.example` already existed and was left unchanged.
+  - Polish: `server/src/app.js` — removed the duplicate `app.use('/api/stats', require('./routes/stats.routes'))` (the `statsRouter` mount remains, once). `server/src/routes/stats.routes.js` — stale comment corrected to "mounted at /api/stats". `server/server.js` — port fallback restored `5001 → 5000` (explicit `PORT` in `.env` still overrides; README documents `PORT=5001` for a busy 5000). `client/src/index.css` — appended the missing `.char-count` rule used by the Phase 7 forms.
+  - `CODE0_LOG.md` — summary table backfilled with rows for Entries 1–9 (phase, activity type, one-line what, files; Verified/My changes/Commit left as TODO) plus this Entry 10.
+- **Key logic explained:** The close-out deliberately changes almost no behaviour: de-duplicating the stats mount is safe because Express dispatches to the first registration today, so removing the second is provably neutral (and the re-run stats tests confirm `/api/stats` still answers). Restoring the 5000 default aligns the server fallback with the spec, the client's `VITE_API_URL` fallback, and the docs — the fallback only applies when `PORT` is unset, so an explicit `.env` port is unaffected. The README's limitations section names the real trade-offs a reviewer should know (CORS `*` fallback, state-only filters, the client-side transition mirror) instead of hiding them.
+- **Risks / things to double-check:**
+  - If port 5000 is occupied on your machine and your `server/.env` has no `PORT`, the server now tries 5000 and fails with `EADDRINUSE` — set `PORT=5001` in `.env` (and `VITE_API_URL=http://localhost:5001/api` in the client) as documented.
+  - Frontend tests were not added (optional per spec) — the assessed coverage is the backend suite; noted in the README limitations.
+  - The manual browser checks from Phases 6–7 (filtering behaviour, resolve-note flow, backend-down reload) remain yours to run; this phase's automated verification covers tests + build + hygiene, not clicks.
+- **How to verify:**
+  1. Fresh-clone test: `git clone`, copy both `.env.example` files to `.env`, fill in `MONGO_URI`, `cd server && npm install && node seed.js && npm run dev`, `cd ../client && npm install && npm run dev` → dashboard/list/detail all work against the seeded data; stop the server → backend-down banner.
+  2. `cd server && npm test` → **39 passed, 39 total** (verified by Code0 this phase, exit code 0).
+  3. `cd client && npm run build` → clean Vite build (verified by Code0 this phase; CSS grew 4.27 → 4.31 kB with the `.char-count` rule).
+  4. Secrets: `git ls-files` shows only `*.env.example` files tracked; `git grep "mongodb+srv://"` over tracked files shows placeholders only (both re-verified by Code0 this phase).
 - **Verified by me:** TODO
 - **My changes / corrections:** TODO
 - **Final outcome:** TODO
