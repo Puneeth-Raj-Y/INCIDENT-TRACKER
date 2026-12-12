@@ -1,10 +1,11 @@
+const { ZodError } = require('zod');
 const AppError = require('../utils/AppError');
 
 /**
  * Central error-handling middleware.
  * Must be registered LAST in app.js, after all routes.
- * Handles: AppError (with statusCode), Zod ValidationError (400),
- * Mongoose CastError / ValidationError (400), unknown errors (500).
+ * Handles: AppError (with statusCode), ZodError (400), Mongoose
+ * ValidationError / CastError (400), unknown errors (500).
  */
 function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-vars
   let statusCode = 500;
@@ -15,12 +16,26 @@ function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-va
     statusCode = err.statusCode;
     message = err.message;
     errors = err.errors;
+  } else if (err instanceof ZodError) {
+    // Zod validation error (request-boundary validation failed).
+    // err.issues is the source of truth in Zod 3.x; each issue's path is
+    // an array (e.g. ['title']), so join it into a dot-string.
+    statusCode = 400;
+    message = 'Validation failed';
+    errors = err.issues.map((issue) => ({
+      field: issue.path.join('.'),
+      message: issue.message,
+    }));
   } else if (err && err.name === 'ValidationError') {
-    // Zod validation error
+    // Mongoose validation error (schema-level validation failed on save).
+    // err.errors is an object keyed by field path; each value has .message.
     statusCode = 400;
     message = 'Validation failed';
     errors = err.errors
-      ? err.errors.map((e) => ({ path: e.path || e.instancePath, message: e.message }))
+      ? Object.entries(err.errors).map(([field, e]) => ({
+          field,
+          message: e && e.message ? e.message : 'Invalid value',
+        }))
       : [];
   } else if (err && err.name === 'CastError') {
     // Mongoose cast error (invalid ObjectId)

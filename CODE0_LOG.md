@@ -110,3 +110,25 @@
 - **My changes / corrections:** TODO
 - **Final outcome:** TODO
 - **Commit:** TODO
+
+### Entry 6: Phase 4 fix — seed.js DNS querySrv ECONNREFUSED
+
+- **Activity type:** Debugging
+- **Goal:** Fix `node seed.js` failing with `querySrv ECONNREFUSED` while `npm run dev` connects fine.
+- **What I asked Code0:** Refactor seed.js to connect through the shared `config/db.js` connection function instead of calling `mongoose.connect()` itself; keep the DNS workaround (`dns.setServers`) in db.js only; disconnect and exit cleanly on success, exit 1 with a clear message on failure; explain the root cause.
+- **What Code0 produced:**
+  - `server/seed.js` — removed its own `mongoose.connect(uri)` call and its duplicate `MONGO_URI` presence check; now imports `connectDB` from `./src/config/db` and awaits it. Seed data unchanged (same 4 deterministic incidents). On success it disconnects and calls `process.exit(0)`; on seed-operation failure it prints `Seed failed: <message>` and exits 1. Connection failures (missing/invalid `MONGO_URI`) are handled by `connectDB()` itself, which fails fast with a clear message and exit 1.
+  - `server/src/config/db.js` — unchanged in this fix; it remains the single place with `dns.setServers(['8.8.8.8', '1.1.1.1'])`; exported `connectDB` is its only export.
+- **Key logic explained (root cause):** The seed script connected on its own with `mongoose.connect()`, bypassing `db.js` entirely — so the `dns.setServers(...)` workaround never ran for the seed. On this Windows machine Node's default (c-ares) DNS resolver was using an unreachable configured DNS server, so `mongodb+srv://` SRV lookups failed with `querySrv ECONNREFUSED`. `nslookup` still worked because it queries Windows' resolver directly, a different path. `npm run dev` worked because `server.js` loads `db.js`, which forces public resolvers (8.8.8.8 / 1.1.1.1) before the driver resolves SRV records. Going through the one shared `connectDB()` removes the duplicate-connection bug class: the DNS fix, the missing-`MONGO_URI` fail-fast, and the connection-failure message now exist in exactly one place, used by both the server and the seed.
+- **Risks / things to double-check:**
+  - The `dns.setServers` workaround is machine/network-specific insurance; on a correctly configured DNS it is harmless, but confirm it still resolves on other networks before relying on it long-term.
+  - During verification an intermediate `bad auth : authentication failed` error occurred because the copied Atlas password no longer matched the cluster user — that was a credentials issue in `.env`, not a DNS/code issue; fixed by resetting the Atlas user password and updating `MONGO_URI`.
+  - `connectDB()` calls `process.exit(1)` on connection failure, so in seed.js the `try/catch` only covers post-connection seed operations (delete/create) — by design.
+- **How to verify:**
+  1. `cd server && node seed.js` → expect `MongoDB connected` then `Seed data inserted (4 incidents).`, exit code 0 (no `querySrv ECONNREFUSED`).
+  2. Start the server (`npm run dev`) and `GET http://localhost:5000/api/stats` → expect `byStatus {open:1, investigating:1, resolved:2}`, `bySeverity {P1:2, P2:2, P3:0, P4:0}`, `avgTimeToResolveMinutes: 37.5`.
+  3. (Verified by the user on port 5001: returned exactly those values.)
+- **Verified by me:** TODO
+- **My changes / corrections:** TODO
+- **Final outcome:** TODO
+- **Commit:** TODO

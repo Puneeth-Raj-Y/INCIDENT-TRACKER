@@ -11,19 +11,29 @@
  *   avgTimeToResolveMinutes: 37.5
  *
  * Usage: cd server && node seed.js   (requires MONGO_URI in .env)
+ *
+ * Connects through the shared config/db.js (see below) rather than calling
+ * mongoose.connect() directly, so the dns.setServers(...) workaround in db.js
+ * is applied here too.
  */
 require('dotenv').config();
+
+// Connect through the shared config/db.js instead of mongoose.connect()
+// directly. db.js applies the dns.setServers(['8.8.8.8', '1.1.1.1'])
+// workaround before the driver resolves mongodb+srv:// SRV records; this
+// script previously connected on its own, so the workaround never ran here
+// and SRV lookups failed with querySrv ECONNREFUSED even though
+// `npm run dev` (which loads db.js via server.js) connected fine.
 const mongoose = require('mongoose');
+const connectDB = require('./src/config/db');
 const Incident = require('./src/models/Incident');
 
 async function seed() {
-  const uri = process.env.MONGO_URI;
-  if (!uri) {
-    console.error('Missing MONGO_URI environment variable.');
-    process.exit(1);
-  }
   try {
-    await mongoose.connect(uri);
+    // connectDB() fails fast (clear message + exit 1) if MONGO_URI is missing
+    // or the connection cannot be established, so seed.js needs no duplicate
+    // connection handling of its own.
+    await connectDB();
     await Incident.deleteMany({});
 
     const base = new Date('2024-01-01T00:00:00Z');
@@ -71,6 +81,7 @@ async function seed() {
 
     console.log('Seed data inserted (4 incidents).');
     await mongoose.disconnect();
+    process.exit(0);
   } catch (err) {
     console.error('Seed failed:', err.message);
     process.exit(1);
