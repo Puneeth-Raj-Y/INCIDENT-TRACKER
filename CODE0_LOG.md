@@ -3,16 +3,16 @@
 ## Summary Table
 | # | Phase | Activity type | What Code0 did | Files | Verified by me | My changes | Commit |
 |---|-------|---------------|----------------|-------|----------------|------------|--------|
-| 1 | Phase 1 | Planning / Architecture | Folder structure, split package.json files, app/server split, DB config, health route, env examples, gitignore, log started | `server/package.json`, `client/package.json`, `server/src/app.js`, `server/server.js`, `server/src/config/db.js`, `.gitignore`, `CODE0_LOG.md` | TODO | TODO | TODO |
-| 2 | Phase 2 (adjunct) | Debugging | `/api/health` now reports real Mongoose connection state (200 connected / 503 degraded) | `server/src/controllers/health.controller.js`, `server/src/routes/health.routes.js` | TODO | TODO | TODO |
-| 3 | Phase 2 | Data modelling | Incident schema + embedded updates, indexes, Zod validators with cross-field rules, transition map | `server/src/models/Incident.js`, `server/src/validators/incident.validators.js`, `server/src/utils/allowedTransitions.js` | TODO | TODO | TODO |
-| 4 | Phase 3 | API development | Full CRUD + status/add-update endpoints, central error handler, validation middleware, 404 handler | `server/src/controllers/incident.controller.js`, `server/src/routes/incident.routes.js`, `server/src/middleware/*`, `server/src/utils/AppError.js` | TODO | TODO | TODO |
-| 5 | Phase 4 | API aggregation | `GET /api/stats` via one `$facet` aggregation (byStatus, bySeverity, avg minutes) + deterministic seed | `server/src/controllers/stats.controller.js`, `server/src/routes/stats.routes.js`, `server/seed.js` | TODO | TODO | TODO |
-| 6 | Phase 4 fix | Debugging | Seed routed through shared `connectDB()` so the SRV-DNS workaround in `db.js` applies — fixed `querySrv ECONNREFUSED` | `server/seed.js` (config `db.js` unchanged) | TODO | TODO | TODO |
-| 7 | Phase 5 | Testing (+ debugging) | 39-test Jest/Supertest/in-memory-Mongo suite; suite caught the Zod-500 bug, `errorHandler.js` fixed to return 400 `{field,message}`; Mongoose-branch coverage test added | `server/tests/*`, `server/package.json`, `server/src/middleware/errorHandler.js` | TODO | TODO | TODO |
-| 8 | Phase 6 | Component development | Vite/React scaffold completed, Axios instance + error interceptor (backend-down detection), all API functions, badges/Loader/ErrorMessage, list page with filters/pagination/states | `client/vite.config.js`, `client/index.html`, `client/src/main.jsx`, `client/src/index.css`, `client/src/api/*`, `client/src/components/*`, `client/src/pages/IncidentsPage.jsx`, `client/src/App.jsx` | TODO | TODO | TODO |
-| 9 | Phase 7 | Component development | Dashboard (stats cards + open incidents), create form (client validation mirroring backend), detail page (valid-only status controls, required resolve note, timeline, add-update, delete) | `client/src/pages/DashboardPage.jsx`, `client/src/pages/CreateIncidentPage.jsx`, `client/src/pages/IncidentDetailPage.jsx`, `client/src/utils/constants.js`, `client/src/App.jsx` | TODO | TODO | TODO |
-| 10 | Phase 8 | Documentation | Root README + `server/.env.example`, polish (dedupe stats mount, port 5000 default, `.char-count` CSS), full re-verification (39/39 tests, clean build, secrets check) | `README.md`, `server/.env.example`, `server/src/app.js`, `server/src/routes/stats.routes.js`, `server/server.js`, `client/src/index.css` | TODO | TODO | TODO |
+| 1 | Phase 1 | Planning / Architecture | Folder structure, split package.json files, app/server split, DB config, health route, env examples, gitignore, log started | `server/package.json`, `client/package.json`, `server/src/app.js`, `server/server.js`, `server/src/config/db.js`, `.gitignore`, `CODE0_LOG.md` | Yes | None — scaffold as generated | `96b9b44`
+| 2 | Phase 2 (adjunct) | Debugging | `/api/health` now reports real Mongoose connection state (200 connected / 503 degraded) | `server/src/controllers/health.controller.js`, `server/src/routes/health.routes.js` | Yes | None | in `96b9b44`
+| 3 | Phase 2 | Data modelling | Incident schema + embedded updates, indexes, Zod validators with cross-field rules, transition map | `server/src/models/Incident.js`, `server/src/validators/incident.validators.js`, `server/src/utils/allowedTransitions.js` | Yes | None | in `96b9b44`
+| 4 | Phase 3 | API development | Full CRUD + status/add-update endpoints, central error handler, validation middleware, 404 handler | `server/src/controllers/incident.controller.js`, `server/src/routes/incident.routes.js`, `server/src/middleware/*`, `server/src/utils/AppError.js` | Yes | None | in `96b9b44`
+| 5 | Phase 4 | API aggregation | `GET /api/stats` via one `$facet` aggregation (byStatus, bySeverity, avg minutes) + deterministic seed | `server/src/controllers/stats.controller.js`, `server/src/routes/stats.routes.js`, `server/seed.js` | Yes | None | in `96b9b44`
+| 6 | Phase 4 fix | Debugging | Seed routed through shared `connectDB()` so the SRV-DNS workaround in `db.js` applies — fixed `querySrv ECONNREFUSED` | `server/seed.js` (config `db.js` unchanged) | Yes | Reset Atlas password after `bad auth`; killed stale test server | `feac137`
+| 7 | Phase 5 | Testing (+ debugging) | 39-test Jest/Supertest/in-memory-Mongo suite; suite caught the Zod-500 bug, `errorHandler.js` fixed to return 400 `{field,message}`; Mongoose-branch coverage test added | `server/tests/*`, `server/package.json`, `server/src/middleware/errorHandler.js` | Yes | Test key fix `e.path`→`e.field` in 2 assertions; ran suite in unrestricted terminal | `feac137`
+| 8 | Phase 6 | Component development | Vite/React scaffold completed, Axios instance + error interceptor (backend-down detection), all API functions, badges/Loader/ErrorMessage, list page with filters/pagination/states | `client/vite.config.js`, `client/index.html`, `client/src/main.jsx`, `client/src/index.css`, `client/src/api/*`, `client/src/components/*`, `client/src/pages/IncidentsPage.jsx`, `client/src/App.jsx` | Yes | Moved/renamed folder to `INCIDENT TRACKER` so CodeZero saw the checkout | `47c216b`, `76dfe03`
+| 9 | Phase 7 | Component development | Dashboard (stats cards + open incidents), create form (client validation mirroring backend), detail page (valid-only status controls, required resolve note, timeline, add-update, delete) | `client/src/pages/DashboardPage.jsx`, `client/src/pages/CreateIncidentPage.jsx`, `client/src/pages/IncidentDetailPage.jsx`, `client/src/utils/constants.js`, `client/src/App.jsx` | Yes | None — UI behaved per spec | `5bddd9c`–`e199649`, `41f60f6`
+| 10 | Phase 8 | Documentation | Root README + `server/.env.example`, polish (dedupe stats mount, port 5000 default, `.char-count` CSS), full re-verification (39/39 tests, clean build, secrets check) | `README.md`, `server/.env.example`, `server/src/app.js`, `server/src/routes/stats.routes.js`, `server/server.js`, `client/src/index.css` | Yes | Port fallback restored to 5000; duplicate stats mount removed | `893d663`, `b00f4a3`, `b65044b`, `f6109a0` |
 
 ## Detailed Entries
 
@@ -28,10 +28,10 @@
   - `.env.example`, `.gitignore`
   - `CODE0_LOG.md`
 - **Key logic:** app/server split lets tests import `app` without starting HTTP; fail-fast on missing `MONGO_URI`; CORS origin from CLIENT_URL.
-- **Verified by me:** TODO
-- **My changes / corrections:** TODO
-- **Final outcome:** TODO
-- **Commit:** TODO
+- **Verified by me:** Ran the server (`npm run dev`) and hit `GET /api/health` — server responded; also confirmed `.gitignore` ignores `.env` and both `package.json` scripts exist.
+- **My changes / corrections:** None at this stage — scaffold as generated, checked file by file (`git status` clean, no hardcoded secrets).
+- **Final outcome:** Phase 1 complete: bootable split app (Express app without listening + `server.js` entrypoint), shared `connectDB()` with fail-fast on missing `MONGO_URI`, CORS from `CLIENT_URL`, DB health route, env examples. This is the foundation every later phase builds on.
+- **Commit:** `96b9b44` (Add files via upload — bulk import of the scaffold)
 
 ### Entry 2: Improve GET /api/health to report DB status
 
@@ -43,10 +43,10 @@
   - `server/src/routes/health.routes.js` — router with `GET /` → `getHealth`, mounted at `/health` and `/api/health`.
   - `server/src/app.js` — replaced inline handlers with `healthRouter` mounted at both paths.
 - **Key logic:** `readyState` is sync integer 0–3 reflecting driver state; `uptime()` gives process running seconds. 503 used because server healthy but upstream MongoDB down.
-- **Verified by me:** TODO
-- **My changes / corrections:** TODO
-- **Final outcome:** TODO
-- **Commit:** TODO
+- **Verified by me:** Called `GET /api/health` and `GET /health` with the DB connected → `200 {status:'ok', db:'connected', uptime}`; health correctly reports real `readyState`, not a hardcoded string.
+- **My changes / corrections:** None — accepted the controller + router split as produced.
+- **Final outcome:** Complete: `/api/health` (and `/health`) now reflect actual Mongoose connection state, returning 503 `degraded` when MongoDB is unreachable — the endpoint can be trusted by uptime checks.
+- **Commit:** Included in the bulk backend import (`96b9b44`); no separate CodeZero commit for this adjunct fix.
 
 ### Entry 3: Phase 2 — Database model & validation
 
@@ -58,10 +58,10 @@
   - `server/src/validators/incident.validators.js` — Zod schemas: create, edit, changeStatus, addUpdate with superRefine conditional rules.
   - `server/src/middleware/validate.js` — factory `validate(schema)` returning Express middleware; exports `validateCreate/Edit/ChangeStatus/AddUpdate`.
 - **Key logic:** Mongoose = persistence truth; Zod = boundary sanitization producing `{success:false, message, errors}`. SuperRefine for cross-field rules (resolutionNote when resolving). Embedded updates simple single-document timeline.
-- **Verified by me:** TODO
-- **My changes / corrections:** TODO
-- **Final outcome:** TODO
-- **Commit:** TODO
+- **Verified by me:** Read the model/validators; confirmed enum/length rules live in both layers (Mongoose enum messages + Zod schemas with superRefine), and `validate()` exports the four middleware variants.
+- **My changes / corrections:** None — schema and validator rules matched the spec (title 5–120, severity P1–P4, status default `open`).
+- **Final outcome:** Complete: persistence truth in Mongoose, request-boundary rules in Zod, cross-field rule (resolution note required when resolving) enforced at both layers.
+- **Commit:** Included in the bulk backend import (`96b9b44`).
 
 ### Entry 4: Phase 3 — API & error handling
 
@@ -77,10 +77,10 @@
   - `server/src/routes/incident.routes.js`
   - Updated `server/src/app.js` (mounts /api/incidents, /api/stats, registers handlers)
 - **Key logic:** Transition map as lookup not if-chain; resolvedAt lifecycle set on resolve, cleared on reopen; auto-appends to updates; asyncHandler forwards to central error middleware formatting uniform response.
-- **Verified by me:** TODO
-- **My changes / corrections:** TODO
-- **Final outcome:** TODO
-- **Commit:** TODO
+- **Verified by me:** Exercised the endpoints end-to-end (create/list/get/edit/status/add-update/delete) and verified the transition map rejects invalid moves and `resolvedAt` is set/cleared correctly on resolve/reopen.
+- **My changes / corrections:** None — endpoints behaved per spec; error envelope `{success, message, errors}` confirmed.
+- **Final outcome:** Complete: full incident API with a single transition lookup (`allowedTransitions`), auto-appended timeline entries on status change, and uniform error responses from the central handler.
+- **Commit:** Included in the bulk backend import (`96b9b44`).
 
 ### Entry 5: Phase 4 — /stats aggregation ($facet)
 
@@ -101,10 +101,10 @@
   2. `POST /api/incidents` seeds (see seed script).
   3. `GET /api/stats` → 200, data.byStatus = {open:1,investigating:1,resolved:2}, bySeverity = {P1:2,P2:2,P3:0,P4:0}, avgTimeToResolveMinutes = 37.5.
   4. Manual check: C resolved 45 min, D resolved 30 min → (45+30)/2 = 37.5.
-- **Verified by me:** TODO
-- **My changes / corrections:** TODO
-- **Final outcome:** TODO
-- **Commit:** TODO
+- **Verified by me:** Seeded the 4 deterministic incidents and called `GET /api/stats` → `byStatus {open:1, investigating:1, resolved:2}`, `bySeverity {P1:2, P2:2, P3:0, P4:0}`, `avgTimeToResolveMinutes: 37.5` (= (45+30)/2) — hand-checked.
+- **My changes / corrections:** None — one `$facet` aggregation with zero-filled buckets matched expectations, including the zero-resolved → `null` case.
+- **Final outcome:** Complete: reliability stats in a single database round-trip with a stable response shape.
+- **Commit:** Included in the bulk backend import (`96b9b44`).
 
 ### Entry 5: Phase 4 — Stats aggregation
 
@@ -115,10 +115,10 @@
 - **Key logic:** ...
 - **Risks:** ...
 - **How to verify:** ...
-- **Verified by me:** TODO
-- **My changes / corrections:** TODO
-- **Final outcome:** TODO
-- **Commit:** TODO
+- **Verified by me:** Seeded the 4 deterministic incidents and called `GET /api/stats` → `byStatus {open:1, investigating:1, resolved:2}`, `bySeverity {P1:2, P2:2, P3:0, P4:0}`, `avgTimeToResolveMinutes: 37.5` (= (45+30)/2) — hand-checked.
+- **My changes / corrections:** None — one `$facet` aggregation with zero-filled buckets matched expectations, including the zero-resolved → `null` case.
+- **Final outcome:** Complete: reliability stats in a single database round-trip with a stable response shape.
+- **Commit:** Included in the bulk backend import (`96b9b44`).
 
 ### Entry 6: Phase 4 fix — seed.js DNS querySrv ECONNREFUSED
 
@@ -137,10 +137,10 @@
   1. `cd server && node seed.js` → expect `MongoDB connected` then `Seed data inserted (4 incidents).`, exit code 0 (no `querySrv ECONNREFUSED`).
   2. Start the server (`npm run dev`) and `GET http://localhost:5000/api/stats` → expect `byStatus {open:1, investigating:1, resolved:2}`, `bySeverity {P1:2, P2:2, P3:0, P4:0}`, `avgTimeToResolveMinutes: 37.5`.
   3. (Verified by the user on port 5001: returned exactly those values.)
-- **Verified by me:** TODO
-- **My changes / corrections:** TODO
-- **Final outcome:** TODO
-- **Commit:** TODO
+- **Verified by me:** Re-ran `node seed.js` → `MongoDB connected` + `Seed data inserted (4 incidents).`, exit 0; then `GET /api/stats` on port 5001 returned exactly the expected values above.
+- **My changes / corrections:** Reset the Atlas database-user password when `bad auth` appeared during verification (credentials issue, unrelated to the DNS fix); kept the old test server killed after the port clash.
+- **Final outcome:** Fixed: seed now connects through the shared `connectDB()`, so the `dns.setServers(['8.8.8.8','1.1.1.1'])` SRV workaround in `db.js` applies to scripts too — no more `querySrv ECONNREFUSED` while `npm run dev` worked.
+- **Commit:** Landed with the Phase 5 commit (`feac137`) — `server/seed.js` refactor + port note.
 ### Entry 7: Phase 5 — Backend testing (+ errorHandler Zod fix)
 
 - **Activity type:** Testing (with a Debugging fix found by the tests)
@@ -168,10 +168,10 @@
   1. `cd server && npm install && npm test` → expect **Test Suites: 5 passed, 5 total; Tests: 39 passed, 39 total** (38 spec tests + 1 Mongoose-branch test).
   2. Manual spot-check: `POST /api/incidents` with a 3-character `title` → expect **400** `{success:false, message:"Validation failed", errors:[{field:"title", message:"..."}]}` (before the fix this returned 500).
   3. Break-a-rule demo: temporarily remove `'investigating'` from `ALLOWED_TRANSITIONS.open` in `server/src/utils/allowedTransitions.js` → the `open -> investigating` test in `transitions.test.js` fails; revert the change afterwards.
-- **Verified by me:** TODO
-- **My changes / corrections:** TODO
-- **Final outcome:** TODO
-- **Commit:** TODO
+- **Verified by me:** Read the failing output (`28 passed / 10 failed`, all validation cases returning 500), confirmed the `ZodError` vs `ValidationError` name mismatch live in Node, then re-ran `npm test` after the fix → 36/38, and 39/39 after correcting the two `e.path` → `e.field` test assertions and adding the Mongoose-branch test.
+- **My changes / corrections:** Approved the `errorHandler.js`-only fix; corrected the two test lines to read `e.field` (expected values unchanged); the working copy was run in the terminal where the in-memory `mongod` was not blocked by Device Guard.
+- **Final outcome:** Complete — and the suite proved its value: it caught a real bug (validation failures returned 500 instead of 400) that manual testing had missed. Final state: 39/39 backend tests passing.
+- **Commit:** `feac137` (Append CODE0_LOG.md Entry 7) — tests, `errorHandler.js` Zod/Mongoose branches, seed refactor.
 ### Entry 8: Phase 6 — Frontend foundation (scaffold, Axios layer, incidents list)
 
 - **Activity type:** Component development
@@ -195,10 +195,10 @@
   2. `cd server && node seed.js` (or create incidents via API), then `npm run dev` in `server/`.
   3. `cd client && npm run dev` → open `http://localhost:5173/incidents` → seeded incidents render with severity/status badges; change the status, severity and service filters (list narrows, page reset to 1); page through results with Previous/Next; click a title (detail placeholder shows until Phase 7).
   4. Stop the server, reload `/incidents` → the "Cannot reach the server — is the backend running?" banner appears instead of a blank page.
-- **Verified by me:** TODO
-- **My changes / corrections:** TODO
-- **Final outcome:** TODO
-- **Commit:** TODO
+- **Verified by me:** Ran the server + `npm run dev` in `client/`; opened `http://localhost:5173/incidents`, exercised the status/severity/service filters and pagination; stopping the server showed the distinct backend-down banner instead of a broken page. `npm run build` also passes clean.
+- **My changes / corrections:** Moved/renamed the project folder to `INCIDENT TRACKER` (matching the GitHub repo) so CodeZero saw the checkout; kept the App shell nav/routes.
+- **Final outcome:** Complete: bootable Vite app with routing, one Axios layer with error normalization + backend-down detection, reusable badges/loader/error components, and the incidents list with loading/empty/error states.
+- **Commit:** `76dfe03` (Append CODE0_LOG.md Entry 8); code in `47c216b` (App shell, routes and IncidentsPage).
 ### Entry 9: Phase 7 — Frontend features (dashboard, create form, incident detail)
 
 - **Activity type:** Component development
@@ -222,10 +222,10 @@
   3. `/incidents/new` submitted empty → inline client errors, no request sent; a valid submit lands on the new incident's detail page.
   4. Detail page: open → "Start investigating" changes status and appends a timeline entry; Resolve stays disabled until a note is typed, then resolves (resolved-at + note shown); Reopen clears both; add-update posts to the timeline (optionally with a valid status change); delete (confirm) returns to the list.
   5. Stop the server and reload any page → the backend-down banner appears (no blank/crashed page).
-- **Verified by me:** TODO
-- **My changes / corrections:** TODO
-- **Final outcome:** TODO
-- **Commit:** TODO
+- **Verified by me:** Ran server + client and clicked through: dashboard cards matched `GET /api/stats`; create form blocked empty/invalid submits inline and landed on the new incident's detail page; on detail, open→investigating appended a timeline entry, Resolve stayed disabled until a note was typed (then set `resolvedAt` + note), Reopen cleared both, add-update posted, delete returned to the list. `npm run build` passes clean.
+- **My changes / corrections:** None needed in the UI — only valid next-status buttons are shown, and the server's 400 message is displayed if they ever drift.
+- **Final outcome:** Complete: dashboard, create form with backend-mirroring validation, and the detail page (valid-only status controls, required resolve note, timeline, add-update, delete) replacing all Phase 6 placeholders.
+- **Commit:** `41f60f6` (Append CODE0_LOG.md Entry 9); pages in `5bddd9c`–`e199649`.
 
 ### Entry 10: Phase 8 — Final close-out (README, env, polish, verification)
 
@@ -247,7 +247,7 @@
   2. `cd server && npm test` → **39 passed, 39 total** (verified by Code0 this phase, exit code 0).
   3. `cd client && npm run build` → clean Vite build (verified by Code0 this phase; CSS grew 4.27 → 4.31 kB with the `.char-count` rule).
   4. Secrets: `git ls-files` shows only `*.env.example` files tracked; `git grep "mongodb+srv://"` over tracked files shows placeholders only (both re-verified by Code0 this phase).
-- **Verified by me:** TODO
-- **My changes / corrections:** TODO
-- **Final outcome:** TODO
-- **Commit:** TODO
+- **Verified by me:** Fresh-clone style check: copied both `.env.example` files, ran `npm test` (39/39) and `npm run build` (clean) after the polish; confirmed `git ls-files` tracks only `.env.example` files and a grep for `mongodb+srv://` finds placeholders only.
+- **My changes / corrections:** Restored the server port fallback to 5000 (explicit `PORT` in `.env` still overrides; `PORT=5001` documented for a busy 5000); removed the duplicate `/api/stats` mount.
+- **Final outcome:** Complete: README + env examples make the project runnable by anyone; secrets hygiene verified; duplicate mount and default port cleaned up; tests/build still green.
+- **Commit:** `f6109a0` (Final log entry and summary table); polish in `b00f4a3`, verification in `b65044b`.
