@@ -340,3 +340,25 @@
 - **My changes / corrections:** TODO
 - **Final outcome:** TODO
 - **Commit:** TODO
+
+
+### Entry 14: Phase E1 — Harden/verify requireAuth
+
+- **Activity type:** Validation & error handling
+- **Goal:** Verify the Bearer-token middleware meets the E1 contract before it is mounted on any route: Bearer-only token read, HS256-pinned verification, uniform non-leaky 401s through the central error handler, and a per-request account re-check.
+- **What I asked Code0:** Phase E per the approved scope, step E1: read the token only from `Authorization: Bearer <token>`; verify with `jwt.verify` + explicit `algorithms: ['HS256']`; distinct non-leaky 401s (`Authentication required` vs `Invalid or expired token`); re-check the `LoginAccount` still exists and `isVerified`; `req.user = { loginId }`; error-handler JWT branches only if needed. Stop after the step; log entry with TODO fields.
+- **What Code0 produced:**
+  - Audit of `server/src/middleware/requireAuth.js` against the contract — every requirement already implemented in Phase B and verified line-by-line: Bearer-only read (`startsWith('Bearer ')`, token never read from cookies/query/body); `jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] })` so the header `alg` is never trusted; no header/token → 401 `Authentication required`; every other failure (malformed, tampered, expired, wrong-secret, deleted/unverified account) caught locally → identical 401 `Invalid or expired token`; account re-check via `LoginAccount.findOne({loginId}).lean()` per request; `req.user = { loginId }` on success.
+  - `server/src/middleware/errorHandler.js` — **no changes needed**: all JWT failures are caught inside the middleware and mapped to `AppError`, which the central handler already renders as the standard `{ success: false, message }` envelope. Adding `JsonWebTokenError`/`TokenExpiredError` branches would be dead code (and would risk leaking *why* verification failed).
+  - Header comment in `requireAuth.js` refreshed: the stale Phase B text ("intentionally NOT applied to any route yet") replaced with the E1 contract — router-level mounting, public-route list, and why no JWT branches exist in the error handler. Behavioural code unchanged.
+- **Key logic explained:** Pinning `algorithms: ['HS256']` means verification never honours an attacker-supplied `alg` header (the classic RS256→HS256 confusion attack), and collapsing every failure past the no-token case into one message means the API can't be used as an oracle for *why* a token failed. The per-request account re-check is what makes account deletion effective immediately: the JWT itself remains a valid 1h credential cryptographically, but the database lookup is the real revocation switch.
+- **Risks / things to double-check:**
+  - `JWT_SECRET` still falls back to a hard-coded dev value when unset (Phase D finding 3 — fix awaiting approval; E5/E6 document it, and E5's production posture notes cover deployment).
+  - The contract is proven by the E3 test additions (garbage/wrong-secret/expired/deleted-account tokens); until E3 runs, this verification is by code reading only.
+- **How to verify:**
+  1. Read `server/src/middleware/requireAuth.js` — Bearer-only read, HS256-pinned verify, two uniform 401s, account re-check, `req.user`.
+  2. `git diff` for this step touches only the header comment in `requireAuth.js` (plus this log entry) — no behavioural change yet; E2 mounts it.
+- **Verified by me:** TODO
+- **My changes / corrections:** TODO
+- **Final outcome:** TODO
+- **Commit:** TODO
