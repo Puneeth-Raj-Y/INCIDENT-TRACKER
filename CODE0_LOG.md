@@ -281,3 +281,32 @@
 - **My changes / corrections:** TODO
 - **Final outcome:** TODO
 - **Commit:** TODO
+
+
+### Entry 12: Phase C — Auth UI (login + OTP, register, access log, route guard)
+
+- **Activity type:** Component development
+- **Goal:** Build the login experience on the Phase B backend: two-step OTP login with cosmetic 2:00 countdown and 30s resend cooldown, register form, JWT storage + Axios token attachment, Access log page, and a client-side route guard on dashboard/incident pages. Server errors shown throughout; backend incident behaviour untouched.
+- **What I asked Code0:** Phase C per spec: loginId field + Send OTP, then OTP step (single input, mm:ss countdown from 2:00, Verify disabled at 0:00 with expired message, Resend respecting the 30s cooldown with visible countdown); countdown cosmetic, server authoritative; register form; JWT in memory + sessionStorage with the XSS trade-off explained; Access log page from `GET /api/auth/login-log`; route guard on dashboard/incident pages; token attached via Axios interceptor.
+- **What Code0 produced:**
+  - `client/src/auth/tokenStore.js` — in-memory token mirrored to `sessionStorage` (`incident-tracker-token`), hydrated on load; `getToken`/`hasToken`/`setToken`/`clearToken`. Header comment records the trade-off: memory-only = reload loses session but nothing at rest; `localStorage` = survives forever and any injected script can steal it forever; `sessionStorage` (chosen) = survives reloads in-tab, dies with the tab, JS-readable so XSS exposure is bounded by the tab's lifetime.
+  - `client/src/api/axios.js` — request interceptor attaching `Authorization: Bearer <token>` when present; the existing response-error normalization unchanged.
+  - `client/src/api/auth.js` — `register`, `requestOtp` (returns `devOtp` in dev mode), `verifyOtp` (stores the JWT on success), `getLoginLog`, `logout()` (`clearToken`).
+  - `client/src/pages/LoginPage.jsx` — step 1 loginId + Send OTP; step 2 digits-only OTP input, cosmetic mm:ss countdown from 2:00 (interval cleaned up on unmount/reset), Verify disabled at 0:00 with "OTP expired, request a new one", Resend showing its 30s cooldown countdown, dev-mode `devOtp` shown in a labelled hint (no email configured), all server states (wrong OTP, attempts remaining, locked, expired, backend-down) via `ErrorMessage`; success navigates to the dashboard.
+  - `client/src/pages/RegisterPage.jsx` — loginId + email with backend-mirroring client validation (inline errors block submit), server errors shown, success state links to login (registration does not log in).
+  - `client/src/pages/AccessLogPage.jsx` — login-log table (loginId, verified badge, last login, registered) with Loader/ErrorMessage/empty states.
+  - `client/src/auth/RequireAuth.jsx` + `client/src/App.jsx` — guard redirects to `/login` when no token; dashboard/incidents/new/detail wrapped; `/login` + `/register` public; nav gains Access log and a Logout button when logged in (Log in link otherwise).
+  - `client/src/index.css` — appended `.otp-input`, `.countdown`, `.dev-otp-hint`, `.btn-logout` (ocean theme). Final CSS size: **9,028 bytes / 535 lines** (built CSS 6.56 kB, gzip 1.95 kB).
+- **Key logic explained:** The countdowns are deliberately cosmetic mirrors: the interval only drives the display and the disabled states, while the server enforces the real 2-minute expiry, 3-attempt lockout, and 30s cooldown — so clock drift between browser and server can never extend an OTP's life, it can only prompt the user to request a fresh one. The token lives in a module variable for synchronous interceptor/render reads and mirrors into `sessionStorage` so an in-tab reload keeps the session; closing the tab ends it. `verifyOtp` storing the token inside the API function means the login page never touches storage directly.
+- **Risks / things to double-check:**
+  - **The route guard is UX, not security, until Phase E** — the server does not yet require a token on incident/stats routes, so the API remains directly callable without login. Stated in `RequireAuth.jsx` comments.
+  - The nav's logged-in state reads `hasToken()` at render time; it refreshes on route changes/navigation, which covers the login/logout flows in this phase.
+  - `/access-log` is reachable logged-out (its endpoint is public until Phase E protects it) — intentional for now, flagged in the page comment.
+  - The dev-mode `devOtp` hint makes the flow testable without email; it only appears when the server returns `devOtp` (dev mode), never in production responses.
+- **How to verify:**
+  1. `cd client && npm run build` → clean build (verified by Code0 this phase: Vite build passed, 110 modules, JS 250.99 kB / gzip 82.29 kB, CSS 6.56 kB).
+  2. Server in dev mode (`OTP_DEV_MODE=true`): open `/` logged out → redirected to `/login`; Register → Log in → Send OTP (devOtp hint shows) → Verify → lands on the dashboard with the token attached to requests; wrong OTP shows the server message with attempts remaining; wait past 2:00 → Verify disabled with the expired message; Resend counts down 30s before enabling; `/access-log` shows the account as verified after login; Logout → back to `/login`.
+- **Verified by me:** TODO
+- **My changes / corrections:** TODO
+- **Final outcome:** TODO
+- **Commit:** TODO
