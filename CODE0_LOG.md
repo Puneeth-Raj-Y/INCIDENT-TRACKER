@@ -432,3 +432,31 @@
 - **My changes / corrections:** TODO
 - **Final outcome:** TODO
 - **Commit:** TODO
+
+
+### Entry 18: Phase E5 — API hardening (helmet, rate limits, CORS, body cap)
+
+- **Activity type:** Validation & error handling
+- **Goal:** Add basic API hardening with only `helmet` and `express-rate-limit` as new dependencies: security headers, a 10kb body cap, strict rate limiting on the OTP endpoints with a looser limit elsewhere (bypassed under tests so suites don't flake), and CORS pinned to `CLIENT_URL` with no wildcard fallback — stating the trade-off of each.
+- **What I asked Code0:** Phase E step E5 per the approved scope: helmet headers; strict limit (e.g. 5 req / 15 min / IP) on `/api/auth/request-otp` and `/api/auth/verify-otp`, looser on the rest; disable/raise under `NODE_ENV=test`; CORS restricted to `CLIENT_URL` only; `express.json({ limit: '10kb' })`; helmet + express-rate-limit the only new dependencies; run `npm test` and report.
+- **What Code0 produced:**
+  - `server/package.json` — added exactly two dependencies: `helmet`, `express-rate-limit`.
+  - `server/src/app.js` — `helmet()` mounted first. `express.json({ limit: '10kb' })` + urlencoded 10kb cap. CORS: `origin: process.env.CLIENT_URL || false` — no wildcard; when unset, cross-origin browser calls fail closed (non-browser clients unaffected). Limiters: strict (5 / 15 min / IP) mounted on `/api/auth/request-otp` and `/api/auth/verify-otp`; loose (100 / min / IP) on `/api/incidents`, `/api/stats`, and the rest of `/api/auth` — all emitting the standard `{success:false, message}` envelope with `RateLimit-*` headers and skipped under Jest (`JEST_WORKER_ID` present, evaluated per request).
+  - First E5 suite run failed live with 8 × 429 in `auth.test.js`: the bypass had keyed on `NODE_ENV === 'test'` captured at load, but the auth suites flip `NODE_ENV` to `'development'` to enable `devOtp` — so limiters stayed active and throttled the suite itself. Fixed by keying the skip on `JEST_WORKER_ID` (set by Jest, never in deployment) evaluated per request. Final run: **72 passed / 72 total, 7 suites, exit 0**.
+- **Trade-offs (one per item, as requested):**
+  - *helmet:* its defaults can theoretically break exotic clients expecting missing headers, but for a JSON API they are inert and additive — the safest item in this step.
+  - *10kb body cap:* every legitimate payload here is a few hundred bytes, so the cap costs nothing today; a future bulk-upload feature must raise it deliberately. Oversized bodies now die in the parser before any route code runs.
+  - *Rate limits:* the strict OTP limiter bounds credential guessing per IP (complementing the per-code 3-attempt cap) at the cost of also throttling a legitimate user behind a shared NAT after 5 tries/15 min — acceptable for OTP login, and the error message tells them to wait. Skipping under Jest means limiter behaviour is **not** covered by the suite (verified by the live 429s during development, ironically); behind a proxy, `trust proxy` would additionally be needed for correct per-IP keying — not set, direct deployment assumed.
+  - *CORS fail-closed:* forgetting `CLIENT_URL` previously failed *open* (`*`); now it fails *closed* — a misconfigured deploy shows browser CORS errors instead of silently exposing the API to any origin. Local dev is unaffected (`.env` sets `CLIENT_URL=http://localhost:5173`).
+- **Key logic explained:** The limiters are mounted *before* the routers (and the strict ones on the exact OTP paths ahead of the auth router), so throttling happens before controllers, hashing, or DB work — cheap rejection first. The `JEST_WORKER_ID` skip exists because the alternative (`NODE_ENV` captured at load) was defeated by the suites' own env manipulation; per-request evaluation against a variable the tests never touch removes that whole failure class while leaving real deployments always-limited.
+- **Risks / things to double-check:**
+  - Manual spot-check recommended: with the dev server running, hammer `POST /api/auth/request-otp` 6 times and confirm the 6th is 429 with `RateLimit-Limit: 5` headers; confirm responses carry helmet headers (`X-Content-Type-Options: nosniff` etc.).
+  - If this API is ever deployed behind a reverse proxy/load balancer, set `app.set('trust proxy', 1)` or all clients share one rate-limit bucket (the proxy's IP).
+  - In-memory rate-limit stores reset on restart and don't coordinate across instances — fine at this scale, listed honestly.
+- **How to verify:**
+  1. `cd server && npm test` → **72 passed, 72 total** (7 suites), exit 0 — verified by Code0 this step (after fixing the test-bypass keying described above).
+  2. Manual limiter/header checks as in Risks.
+- **Verified by me:** TODO
+- **My changes / corrections:** TODO
+- **Final outcome:** TODO
+- **Commit:** TODO
