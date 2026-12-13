@@ -3,6 +3,7 @@ const cors = require('cors');
 const healthRouter = require('./routes/health.routes');
 const incidentRouter = require('./routes/incident.routes');
 const statsRouter = require('./routes/stats.routes');
+const authRouter = require('./routes/auth.routes');
 const notFoundHandler = require('./middleware/notFoundHandler');
 const errorHandler = require('./middleware/errorHandler');
 
@@ -28,6 +29,10 @@ app.use('/api/incidents', incidentRouter);
 
 // Stats API (single aggregation endpoint)
 app.use('/api/stats', statsRouter);
+
+// Auth API (OTP login) — public endpoints; requireAuth exists but is NOT
+// applied to incident/stats routes in this phase (Phase E).
+app.use('/api/auth', authRouter);
 
 // 404 handler for unknown routes (must be after all routes)
 app.use(notFoundHandler);
