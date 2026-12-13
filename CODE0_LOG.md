@@ -460,3 +460,30 @@
 - **My changes / corrections:** TODO
 - **Final outcome:** TODO
 - **Commit:** TODO
+
+
+### Entry 19: Phase E6 — Docs: route table and limitations
+
+- **Activity type:** Validation & error handling
+- **Goal:** Update the README to the enforced reality after E1–E5: Public/Protected route table, `Authorization: Bearer` format, `/me`, hardening notes, and limitations rewritten to what the tests actually prove — without claiming security beyond the evidence.
+- **What I asked Code0:** Phase E step E6 per the approved scope: README protected-vs-public route table, auth header format, known limitations updated; do not claim anything is secure beyond what the tests prove. Final E6 log entry, TODO fields untouched.
+- **What Code0 produced:**
+  - `README.md` intro + Features: "not yet enforced" replaced with server-enforced summary (Bearer required on incident/stats/login-log; UI guard now a second layer; `/me` validation + session-expiry redirect on the client).
+  - Authentication section: enforcement-state paragraph replaced with the contract as implemented and tested (router-level mounting, Bearer-only, HS256 pinned, per-request account re-check, two uniform 401s) plus the header format block and a **Public vs Protected route table** (health + 3 OTP endpoints public; login-log, `/me`, all incidents, stats protected). `login-log`/`me` rows in the endpoint table marked Protected.
+  - New hardening paragraph (E5): helmet headers, 10kb body cap, strict 5/15min/IP limiter on the OTP endpoints + 100/min/IP elsewhere (skipped under Jest by design, `RateLimit-*` headers, standard envelope), CORS pinned to `CLIENT_URL` with no wildcard fallback.
+  - API summary: 401/429 behaviour documented in the envelope paragraph; auth row now includes `/me`.
+  - Tests section: **72/72 across 7 suites** — original 53 assertions unchanged (suites now send a test JWT) + new `authz.test.js` described (401 families, garbage/wrong-secret/expired, deleted-account kill, public routes tokenless, `/me`).
+  - Known limitations rewritten: removed the now-false "routes not yet protected", "per-account throttling only", and "CORS falls back to *" entries; added authn≠authz (no roles/ownership), dev secret fallbacks must be set for real deployments, no per-token revocation (1h JWT; account deletion is the kill switch), in-memory/single-instance rate limiting (manual verification, `trust proxy` caveat), deliberate 10kb cap. Still-true items (no email delivery, no account recovery, state-only filters, transition-map mirror, seed wipes, no frontend tests) kept.
+  - Key design decisions: added the enforcement entry (router-level default-protect, HS256 pin, uniform 401 oracle-avoidance, regression-proof via setup-only test retrofit).
+  - Claim check: searched the README for stale phrasing ("not yet enforced", "pending", "53/53", "CORS falls back", "callable without a token") — zero matches; every edited claim was worded against the E1–E5 code and the 72-test run.
+- **Key logic explained:** E6's discipline is that the docs claim exactly what E3's tests prove and no more: enforcement is real because 19 tests assert the 401s (including the deleted-account kill with a same-test 200 beforehand); rate limiting is documented as *manually* verified because the suite skips it under Jest by design; and the remaining weaknesses (dev secret fallbacks, no revocation list, no authorization granularity) are stated as limitations rather than smoothed over. The route table doubles as the checklist a future contributor uses to spot an accidentally-public route.
+- **Risks / things to double-check:**
+  - Phase D findings 3–6 (hard-coded secret fallbacks, register enumeration, verify race, `request-otp` timing side-channel) remain open and documented — they were not folded into Phase E and still await explicit approval.
+  - Frontend behaviour (E4 redirect/notice flows) is build-verified only; the browser click-throughs listed in Entry 17 remain manual.
+- **How to verify:**
+  1. Read the README Authentication + Known limitations sections against `server/src/app.js`, the route files, and `tests/authz.test.js` — table, header format, and limits match the code; no stale "pending enforcement" text remains.
+  2. `cd server && npm test` → **72 passed, 72 total** (7 suites) — the count the README now cites.
+- **Verified by me:** TODO
+- **My changes / corrections:** TODO
+- **Final outcome:** TODO
+- **Commit:** TODO

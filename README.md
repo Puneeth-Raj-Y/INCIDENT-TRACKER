@@ -7,7 +7,7 @@ The codebase is split into two independently runnable packages:
 - **`server/`** — Express + Mongoose API (CommonJS), with Zod request validation, a central error handler, a `$facet` stats aggregation, and a Jest + Supertest + in-memory-MongoDB test suite.
 - **`client/`** — Vite + React SPA (ESM) with React Router, a single Axios layer with an error-normalizing interceptor, reusable badges/loader/error components, and pages for Dashboard, Incidents list, Create incident, Incident detail, Login, Register, and Access log.
 
-**Authentication is OTP-based** (login ID + 6-digit one-time code → JWT), stored in separate `LoginAccount`/`OtpRequest` collections. The web UI requires login (route guard) and attaches the token to API calls. **Important:** the server does not yet enforce the token on incident/stats routes — anyone who can reach the API directly can still read and modify incidents until server-side enforcement lands (see [Authentication](#authentication) and [Known limitations](#known-limitations)). There is also no email/SMS provider yet: in development mode the code is shown on screen instead (see the dev-mode note below).
+**Authentication is OTP-based** (login ID + 6-digit one-time code → JWT), stored in separate `LoginAccount`/`OtpRequest` collections, and **enforced server-side**: incident, stats, and login-log routes require `Authorization: Bearer <token>` (see [Authentication](#authentication) for the Public/Protected route table). The web UI guards its pages, attaches the token automatically, validates it on load, and bounces to `/login` when the server rejects it. There is still no email/SMS provider: in development mode the code is shown on screen instead (see the dev-mode note below).
 
 ## Tech stack
 
@@ -91,7 +91,7 @@ Client (`client/.env`):
 - **Two-layer validation:** Zod at the HTTP boundary (friendly per-field 400s) and Mongoose at the schema level (storage integrity), normalized to one error shape by the central error handler; the frontend mirrors the Zod rules for instant feedback and shows server errors when they still occur.
 - **Backend-down handling:** the Axios interceptor detects network failures and every page shows a clear "is the backend running?" message.
 - **DB-aware health check:** `GET /api/health` reports real connection state (200 when connected, 503 when not).
-- **OTP login:** register a login ID + email, receive a 6-digit one-time code (2-minute validity, 3 attempts max, 30s resend cooldown, single-use), exchange it for a 1-hour JWT. The UI guards its pages and attaches the token automatically; server-side enforcement on incident routes is pending (see [Authentication](#authentication)).
+- **OTP login (server-enforced):** register a login ID + email, receive a 6-digit one-time code (2-minute validity, 3 attempts max, 30s resend cooldown, single-use), exchange it for a 1-hour JWT. Incident/stats/login-log routes reject unauthenticated calls with 401 (proven by tests); the UI attaches the token, validates it on load via `/api/auth/me`, and handles session expiry with a redirect to `/login` (see [Authentication](#authentication)).
 
 ## Authentication
 
@@ -122,13 +122,35 @@ POST /api/auth/          POST /api/auth/              POST /api/auth/
 | `POST /api/auth/register` | Body `{ loginId (3–40, lowercase alnum), email }` → 201 account (`isVerified: false`). Registration alone does not log you in |
 | `POST /api/auth/request-otp` | Body `{ loginId }` → 200. Unknown login IDs get the identical generic response (`If the account exists, an OTP was sent`) with no `devOtp`, so probing cannot enumerate accounts. Known accounts: previous codes invalidated, new code stored hashed; a second request within 30s → 429 |
 | `POST /api/auth/verify-otp` | Body `{ loginId, otp }` → on success `{ token, loginId, isVerified: true, lastLoginAt }` (JWT, HS256, 1h). Wrong code → 401 with attempts remaining; 3 wrong → locked; expired → 401 `OTP expired`; consumed codes cannot be reused |
-| `GET /api/auth/login-log` | Lists `{ loginId, isVerified, lastLoginAt, createdAt }` for every account — **never** OTPs or hashes. Currently public (see limitations) |
+| `GET /api/auth/login-log` | 🔒 **Protected.** Lists `{ loginId, isVerified, lastLoginAt, createdAt }` for every account — **never** OTPs or hashes |
+| `GET /api/auth/me` | 🔒 **Protected.** Returns `{ loginId }` for the authenticated caller — the frontend uses it to validate a stored token on page load |
 
 **Delivery stand-in (dev mode):** no email/SMS provider is configured. When `NODE_ENV=development` **and** `OTP_DEV_MODE=true`, the plain OTP is printed to the server console (`[DEV OTP] loginId=… otp=…`) and included as `devOtp` in the `request-otp` response, where the login page displays it in a clearly labelled hint. In every other configuration the OTP is **never** exposed. This is a development stand-in for real email/SMS delivery — do not enable it outside local development.
 
 **Token storage (browser):** the SPA keeps the JWT in memory, mirrored to `sessionStorage`. Trade-off: memory-only loses the session on reload; `localStorage` survives forever but any injected script (XSS) can steal the token permanently; `sessionStorage` survives reloads within the tab and dies with the tab, bounding XSS exposure to the tab's lifetime. It is still JS-readable — this app has no httpOnly-cookie session.
 
-**Current enforcement state:** the `requireAuth` middleware exists (Bearer-only, HS256 pinned, re-checks the account still exists and is verified, uniform 401 messages) but is **not yet applied to any route**. The UI route guard is therefore UX only — the incident/stats/login-log endpoints remain callable without a token until server-side enforcement lands.
+**Enforcement state (server-side, since E2):** `requireAuth` is mounted at router level on the incident and stats routers — so future routes added there are protected by default — and per-route on `login-log`/`me`. The token is read **only** from the `Authorization: Bearer <token>` header, verified with HS256 pinned (`algorithms: ['HS256']`, the header's `alg` is never trusted), and the account is **re-checked on every request** (must still exist and be verified, so deleting/unverifying an account kills its tokens immediately). Failures are uniform and non-leaky: no token → 401 `Authentication required`; anything else wrong (malformed, tampered, expired, wrong secret, deleted/unverified account) → 401 `Invalid or expired token`. The browser guard is now a second, UX layer in front of real enforcement — and the client validates the stored token on load via `/me` and redirects to `/login` (with a "Session expired" notice) on any protected-call 401, while wrong-OTP 401s from the auth endpoints themselves never trigger logout.
+
+Send the token on every protected call:
+
+```
+Authorization: Bearer <jwt-from-verify-otp>
+```
+
+**Public vs protected routes:**
+
+| Route | Access |
+|---|---|
+| `GET /api/health` (and `/health`) | Public |
+| `POST /api/auth/register` | Public |
+| `POST /api/auth/request-otp` | Public (strictly rate-limited, see below) |
+| `POST /api/auth/verify-otp` | Public (strictly rate-limited, see below) |
+| `GET /api/auth/login-log` | 🔒 Protected |
+| `GET /api/auth/me` | 🔒 Protected |
+| `GET/POST /api/incidents`, `GET/PATCH/DELETE /api/incidents/:id`, `PATCH /api/incidents/:id/status`, `POST /api/incidents/:id/updates` | 🔒 Protected |
+| `GET /api/stats` | 🔒 Protected |
+
+**API hardening (E5):** `helmet()` security headers on every response; request bodies capped at **10kb** (oversized payloads are rejected by the parser before any route runs); rate limiting — **5 requests / 15 min / IP** on `request-otp` + `verify-otp` (bounds guessing beyond the per-code 3-attempt cap), **100/min/IP** on the rest of `/api`, both skipped under Jest so the suites don't flake, standard `{success:false, message}` envelope with `RateLimit-*` headers; CORS pinned to `CLIENT_URL` with **no wildcard fallback** — if `CLIENT_URL` is unset, cross-origin browser calls fail closed rather than silently allowing any origin.
 
 ## API summary
 
@@ -145,9 +167,9 @@ All responses use the envelope `{ success, data }` on success and `{ success: fa
 | `POST /api/incidents/:id/updates` | Body `{ message (1–1000 chars), statusChange?, resolutionNote? }`. Appends a timeline entry; a `statusChange` must be a valid transition (and resolving via update requires `resolutionNote`) |
 | `DELETE /api/incidents/:id` | Deletes the incident → `{ id, deleted: true }` |
 | `GET /api/stats` | `{ byStatus: {open, investigating, resolved}, bySeverity: {P1, P2, P3, P4}, avgTimeToResolveMinutes }` (average `null` when nothing is resolved) |
-| `POST /api/auth/register` / `request-otp` / `verify-otp`, `GET /api/auth/login-log` | OTP auth endpoints — see [Authentication](#authentication) |
+| `POST /api/auth/register` / `request-otp` / `verify-otp`, `GET /api/auth/login-log`, `GET /api/auth/me` | OTP auth endpoints — see [Authentication](#authentication) for the Public/Protected table |
 
-Unknown routes return 404 `{ success: false, message: "Route not found: <METHOD> <path>" }`. Validation failures return 400 `"Validation failed"` with the `errors` list. Invalid transitions return 400 with a message naming the valid next statuses.
+Unknown routes return 404 `{ success: false, message: "Route not found: <METHOD> <path>" }`. Validation failures return 400 `"Validation failed"` with the `errors` list. Invalid transitions return 400 with a message naming the valid next statuses. **Protected routes return 401** — `Authentication required` when no Bearer token is sent, `Invalid or expired token` for every other failure (malformed/tampered/expired/wrong-secret/deleted account) — via the same `{ success: false, message }` envelope. Rate-limited routes return 429 in the same envelope.
 
 ## Tests
 
@@ -157,7 +179,7 @@ Backend suite (Jest + Supertest against an in-memory MongoDB — never touches y
 cd server && npm test
 ```
 
-**Latest result: 53/53 passing** (6 suites — 39 incident/stats/filter/transition/update tests, unchanged, plus 14 auth tests):
+**Latest result: 72/72 passing** (7 suites — the original 53 tests with every assertion unchanged, plus 19 authorization-enforcement tests; incident/stats suites now send a test JWT via the `Authorization` header):
 
 - `tests/incidents.test.js` — create valid/invalid (missing/short title, bad severity, resolved-without-note), get-by-id, malformed id 404, unknown id 404, edit, delete, empty-list pagination, and the Mongoose-`ValidationError` handler mapping (400 with `{field, message}` errors) driven through the model directly
 - `tests/transitions.test.js` — every valid transition (incl. reopen clearing `resolvedAt`/note), invalid transitions → 400, resolve without/blank note → 400
@@ -165,18 +187,19 @@ cd server && npm test
 - `tests/filtering.test.js` — status/severity/service filters, combined filters, newest-first, pagination
 - `tests/stats.test.js` — known data → counts + `37.5` average; zero-resolved → `null`; empty DB → zeroed counts
 - `tests/auth.test.js` — register normalization/400s; OTP issued as a 6-digit code with only its HMAC stored; identical generic response for unknown login IDs; 30s resend cooldown → 429; new OTP invalidates the previous one; successful verify → HS256-verifiable JWT + verified account; wrong OTP → 401; lockout after 3 wrong attempts (correct code still refused); expired OTP rejected via backdated `expiresAt` (no sleeping); consumed-OTP reuse rejected; `login-log` payload scanned to prove no `otpHash`/`devOtp`/plain OTP ever leaks
+- `tests/authz.test.js` — every protected family (incidents incl. sub-resources, stats, login-log, `/me`) → 401 `Authentication required` with no token; garbage / wrong-secret / expired (signed at `-1s`, no sleeping) tokens → uniform 401 `Invalid or expired token`; non-Bearer header → 401; **valid token + deleted account → 401** (with a same-test 200 before deletion); unverified account → 401; public routes (`/health`, register, request-otp, verify-otp wrong-code) still work tokenless; `GET /api/auth/me` → 200 `{loginId}` with token
 
 The first run downloads a `mongod` binary for `mongodb-memory-server` (needs network; can take a minute). There is no frontend test runner in this project — the client is verified by `npm run build` plus manual browser checks.
 
 ## Known limitations
 
-- **Incident routes are not yet protected server-side.** OTP login exists and the UI guards its pages, but `requireAuth` is not mounted on the incident/stats/login-log routes, so the API is still directly callable without a token. Server-side enforcement is the next planned step; until then, treat the guard as UX, not security.
+- **Authentication is not authorization.** Any logged-in user can do everything (see below); the token proves *who*, not *what they're allowed to touch*. There are no roles, permissions, or per-user data ownership — incidents are shared across all accounts.
+- **Secrets must be set in any real deployment.** `OTP_SECRET`/`JWT_SECRET` fall back to hard-coded dev values when unset (convenient locally, a live hole if deployed as-is). Set long random values — and note `CLIENT_URL` must also be set, or browser calls fail closed (no wildcard fallback since E5).
 - **No real email/SMS delivery.** Codes reach the user only via the dev-mode stand-in (`OTP_DEV_MODE=true`: server console + `devOtp` in the response). Without an email provider, OTP login cannot work for real users.
 - **No account recovery.** There is no password (OTP is the credential), no recovery flow, and no way to change an account's email. Losing access to the registered login ID means registering a new one.
-- **No server-side logout invalidation.** A JWT stays valid until its 1h expiry (deleting/unverifying the account is the only early kill, via `requireAuth`'s re-check — once enforcement lands).
-- **Per-account throttling only (so far).** The 30s resend cooldown and 3-attempt cap are per-loginId; there is no per-IP rate limiting yet, so distributed probing across many loginIds is not yet throttled.
-- **No authorization granularity.** Every logged-in user can do everything (read/write/delete all incidents). There are no roles or per-user data ownership.
-- **CORS falls back to `*` when `CLIENT_URL` is unset.** Set `CLIENT_URL` in `server/.env` for anything beyond throwaway local use.
+- **No server-side logout invalidation.** Logging out only discards the token client-side; a copied JWT stays valid until its 1h expiry. Deleting/unverifying the account *does* kill it early (per-request re-check), but there's no per-token revocation list.
+- **Rate limiting is in-memory and single-instance.** The per-IP limiters (strict on the OTP endpoints) reset on restart, don't coordinate across replicas, and are skipped under Jest by design — so limiter behaviour is manually verified, not suite-proven. Behind a proxy, `trust proxy` must also be set or all clients share one bucket.
+- **10kb body cap is deliberate.** Legitimate payloads are a few hundred bytes; anything larger is rejected by the parser. A future bulk-import/upload feature must raise the limit consciously.
 - **List filters live in React state, not the URL** — refreshing or sharing the page loses the current filters/page.
 - **The frontend keeps its own copy of the transition rules** (`client/src/utils/constants.js`) mirroring the server's map; if they drift, the server's 400 message is shown, but the buttons could mispredict. Keep the two in sync.
 - **`avgTimeToResolveMinutes` is rounded to 2 decimals** and derived from stored timestamps; incidents created with a past `resolvedAt` via seed/test data skew it (by design, for hand-checkable fixtures).
@@ -193,7 +216,8 @@ The first run downloads a `mongod` binary for `mongodb-memory-server` (needs net
 - **Shared DB connection for scripts** — `seed.js` connects through `src/config/db.js` (never `mongoose.connect` directly) so the SRV-DNS workaround (`dns.setServers` to public resolvers) lives in exactly one place. This fixed `querySrv ECONNREFUSED` seed failures on machines whose configured DNS is unreachable from Node.
 - **Axios interceptor normalization** — one place converts Axios' varied failures into `{ message, errors?, isNetworkError }`, including a distinct backend-down state; pages never inspect raw Axios errors.
 - **Plain CSS, no component library** — spec-driven; styling is one `index.css` with reusable classes (badges, cards, tables, timeline), themed with CSS variables (ocean-blue palette; severity/status badge colours kept distinct and accessible).
-- **OTP auth in separate collections** — `LoginAccount` and `OtpRequest` are fully separate from `Incident`; codes are stored only as HMAC-SHA256 hashes and compared in constant time, expiry is enforced in code (the MongoDB TTL index is cleanup only), and unknown accounts get response-identical treatment to prevent enumeration. The `requireAuth` middleware exists but is mounted on no route yet — enforcement is a deliberate follow-up so existing behaviour/tests stayed intact while auth landed.
+- **OTP auth in separate collections** — `LoginAccount` and `OtpRequest` are fully separate from `Incident`; codes are stored only as HMAC-SHA256 hashes and compared in constant time, expiry is enforced in code (the MongoDB TTL index is cleanup only), and unknown accounts get response-identical treatment to prevent enumeration.
+- **Enforcement at router level, proven by regression tests** — `requireAuth` is mounted once per protected router (`router.use`) so future routes can't ship public by accident; HS256 is pinned in `verify` (never trust the token's `alg` header) and every failure past "no token" collapses to one identical 401 so the API can't be used as a failure oracle. Landing enforcement retrofitted the existing suites with a test-token helper — request setup only, every assertion unchanged — which is how the move from 39 immediate 401s back to a fully green suite was proven.
 - **Conventional commits per task** — the history reads phase-by-phase; `CODE0_LOG.md` is the narrative log behind it.
 
 ## Project structure
