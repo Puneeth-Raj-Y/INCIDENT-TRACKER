@@ -1,4 +1,21 @@
-/* Incident Tracker — plain CSS (no UI library). Phase 6. */
+/* Incident Tracker — plain CSS, ocean-blue theme. No UI library, no web fonts. */
+
+:root {
+  --ocean-900: #063b66;
+  --ocean-700: #0a5c99;
+  --ocean-500: #1493d0;
+  --ocean-200: #bfe6f7;
+  --ocean-100: #e3f4fc;
+  --ocean-50: #f2fafe;
+
+  --text: #16283a;
+  --text-muted: #46586a;
+  --border: #d3e4f0;
+  --border-strong: #a9c9de;
+  --surface: #ffffff;
+  --danger: #b91c1c;
+  --danger-hover: #991b1b;
+}
 
 * {
   box-sizing: border-box;
@@ -7,23 +24,35 @@
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  background: #f6f7f9;
-  color: #1a1d21;
+  background: var(--ocean-50);
+  color: var(--text);
 }
 
 a {
-  color: #2563eb;
+  color: var(--ocean-700);
   text-decoration: none;
 }
 
 a:hover {
+  color: var(--ocean-900);
   text-decoration: underline;
+}
+
+/* Visible focus for keyboard users (inputs have their own ring below too) */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--ocean-500);
+  outline-offset: 2px;
 }
 
 /* ---------- Layout / nav ---------- */
 
 .app-header {
-  background: #111827;
+  background: var(--ocean-700);
+  border-bottom: 3px solid var(--ocean-500);
   color: #fff;
 }
 
@@ -43,22 +72,33 @@ a:hover {
 }
 
 .app-title:hover {
+  color: #fff;
   text-decoration: none;
 }
 
 .app-nav {
   display: flex;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .app-nav a {
-  color: #d1d5db;
+  color: #d8edfa;
   font-size: 14px;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+
+.app-nav a:hover {
+  color: #fff;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .app-nav a.active {
   color: #fff;
   font-weight: 600;
+  background: rgba(6, 59, 102, 0.45);
 }
 
 .app-main {
@@ -70,6 +110,7 @@ a:hover {
 .page-title {
   margin: 0 0 16px;
   font-size: 24px;
+  color: var(--ocean-900);
 }
 
 /* ---------- Cards / stats ---------- */
@@ -82,15 +123,16 @@ a:hover {
 }
 
 .stat-card {
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--ocean-500);
   border-radius: 10px;
   padding: 18px;
 }
 
 .stat-card-label {
   font-size: 13px;
-  color: #6b7280;
+  color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -99,6 +141,7 @@ a:hover {
   font-size: 30px;
   font-weight: 700;
   margin-top: 6px;
+  color: var(--ocean-900);
 }
 
 /* ---------- Filters / forms ---------- */
@@ -120,7 +163,7 @@ a:hover {
 .field label {
   font-size: 13px;
   font-weight: 600;
-  color: #374151;
+  color: var(--ocean-900);
 }
 
 input[type='text'],
@@ -129,17 +172,18 @@ textarea,
 select {
   font: inherit;
   padding: 8px 10px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
-  background: #fff;
-  color: #1a1d21;
+  background: var(--surface);
+  color: var(--text);
 }
 
 input:focus,
 textarea:focus,
 select:focus {
-  outline: 2px solid #93c5fd;
-  border-color: #2563eb;
+  outline: 2px solid var(--ocean-500);
+  outline-offset: 1px;
+  border-color: var(--ocean-700);
 }
 
 textarea {
@@ -153,46 +197,49 @@ textarea {
   font: inherit;
   padding: 8px 16px;
   border-radius: 6px;
-  border: 1px solid #d1d5db;
-  background: #fff;
-  color: #1a1d21;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ocean-900);
   cursor: pointer;
 }
 
 .btn:hover:not(:disabled) {
-  background: #f3f4f6;
+  background: var(--ocean-100);
+  border-color: var(--ocean-500);
 }
 
 .btn:disabled {
-  opacity: 0.5;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
 .btn-primary {
-  background: #2563eb;
-  border-color: #2563eb;
+  background: var(--ocean-700);
+  border-color: var(--ocean-700);
   color: #fff;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #1d4ed8;
+  background: var(--ocean-900);
+  border-color: var(--ocean-900);
 }
 
 .btn-danger {
-  background: #dc2626;
-  border-color: #dc2626;
+  background: var(--danger);
+  border-color: var(--danger);
   color: #fff;
 }
 
 .btn-danger:hover:not(:disabled) {
-  background: #b91c1c;
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
 }
 
 /* ---------- Table ---------- */
 
 .table-wrap {
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 10px;
   overflow-x: auto;
 }
@@ -206,17 +253,17 @@ th,
 td {
   text-align: left;
   padding: 12px 14px;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--ocean-100);
   font-size: 14px;
   white-space: nowrap;
 }
 
 th {
-  background: #f9fafb;
+  background: var(--ocean-100);
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #6b7280;
+  color: var(--ocean-900);
 }
 
 tbody tr:last-child td {
@@ -224,10 +271,12 @@ tbody tr:last-child td {
 }
 
 tbody tr:hover {
-  background: #f9fafb;
+  background: var(--ocean-50);
 }
 
-/* ---------- Badges ---------- */
+/* ---------- Badges ----------
+   Severity/status keep distinct, accessible colours on purpose —
+   they are NOT recoloured to ocean blue. */
 
 .badge {
   display: inline-block;
@@ -238,16 +287,16 @@ tbody tr:hover {
   color: #fff;
 }
 
-/* Severity: P1 darkest red → P4 grey */
-.severity-P1 { background: #b91c1c; }
-.severity-P2 { background: #dc2626; }
-.severity-P3 { background: #f59e0b; }
-.severity-P4 { background: #6b7280; }
+/* Severity: P1 dark red → P4 slate (light amber gets dark text for AA) */
+.severity-P1 { background: #991b1b; }
+.severity-P2 { background: #c2410c; }
+.severity-P3 { background: #fde68a; color: #92400e; }
+.severity-P4 { background: #475569; }
 
 /* Status */
-.status-open { background: #dc2626; }
-.status-investigating { background: #f59e0b; }
-.status-resolved { background: #16a34a; }
+.status-open { background: #b91c1c; }
+.status-investigating { background: #fef3c7; color: #92400e; }
+.status-resolved { background: #166534; }
 
 /* ---------- Loader / empty / error ---------- */
 
@@ -257,15 +306,15 @@ tbody tr:hover {
   align-items: center;
   gap: 12px;
   padding: 48px 0;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .spinner {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  border: 4px solid #e5e7eb;
-  border-top-color: #2563eb;
+  border: 4px solid var(--ocean-200);
+  border-top-color: var(--ocean-500);
   animation: spin 0.8s linear infinite;
 }
 
@@ -276,18 +325,19 @@ tbody tr:hover {
 }
 
 .empty-state {
-  background: #fff;
-  border: 1px dashed #d1d5db;
+  background: var(--ocean-50);
+  border: 1px dashed var(--border-strong);
   border-radius: 10px;
   padding: 40px 20px;
   text-align: center;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .error-banner {
   background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #991b1b;
+  border: 1px solid #f3b8b8;
+  border-left: 4px solid var(--danger);
+  color: #7f1d1d;
   border-radius: 8px;
   padding: 14px 16px;
   margin-bottom: 16px;
@@ -303,6 +353,7 @@ tbody tr:hover {
 
 .pagination-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   margin-top: 16px;
@@ -310,14 +361,14 @@ tbody tr:hover {
 
 .pagination-info {
   font-size: 14px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
-/* ---------- Detail page / timeline (used in Phase 7) ---------- */
+/* ---------- Detail page / timeline ---------- */
 
 .section-card {
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 20px;
   margin-bottom: 20px;
@@ -334,13 +385,14 @@ tbody tr:hover {
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #6b7280;
+  color: var(--text-muted);
   margin-bottom: 4px;
 }
 
 .detail-meta dd {
   margin: 0;
   font-weight: 600;
+  color: var(--ocean-900);
 }
 
 .timeline {
@@ -350,7 +402,7 @@ tbody tr:hover {
 }
 
 .timeline-item {
-  border-left: 3px solid #e5e7eb;
+  border-left: 3px solid var(--ocean-200);
   padding: 0 0 18px 16px;
   position: relative;
 }
@@ -363,12 +415,12 @@ tbody tr:hover {
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: #2563eb;
+  background: var(--ocean-500);
 }
 
 .timeline-time {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .timeline-message {
@@ -378,17 +430,68 @@ tbody tr:hover {
 
 .form-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 14px;
 }
 
 .form-error {
-  color: #b91c1c;
+  color: var(--danger);
   font-size: 13px;
   margin-top: 4px;
 }
 
 .char-count {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--text-muted);
+}
+
+/* ---------- Small screens (down to 360px) ---------- */
+
+@media (max-width: 480px) {
+  .app-header-inner {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .app-main {
+    padding: 16px 14px 32px;
+  }
+
+  .page-title {
+    font-size: 21px;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+  }
+
+  .stat-card {
+    padding: 14px;
+  }
+
+  .filters-bar,
+  .filters-bar .field {
+    width: 100%;
+  }
+
+  .detail-meta {
+    grid-template-columns: 1fr;
+  }
+
+  th,
+  td {
+    padding: 10px;
+    font-size: 13px;
+  }
+
+  .section-card {
+    padding: 14px;
+  }
+
+  .empty-state {
+    padding: 28px 14px;
+  }
 }
