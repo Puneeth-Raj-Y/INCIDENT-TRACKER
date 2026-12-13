@@ -13,6 +13,8 @@
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 const Incident = require('../src/models/Incident');
+const LoginAccount = require('../src/models/LoginAccount');
+const OtpRequest = require('../src/models/OtpRequest');
 
 let mongoServer;
 
