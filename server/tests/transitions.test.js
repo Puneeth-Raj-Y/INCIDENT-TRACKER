@@ -5,10 +5,10 @@
 require('./setup');
 const request = require('supertest');
 const app = require('../src/app');
-const { createIncident } = require('./setup');
+const { createIncident, authHeader } = require('./setup');
 
 async function changeStatus(id, body) {
-  return request(app).patch(`/api/incidents/${id}/status`).send(body);
+  return request(app).patch(`/api/incidents/${id}/status`).set(await authHeader()).send(body);
 }
 
 describe('Valid status transitions', () => {

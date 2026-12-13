@@ -6,6 +6,7 @@ require('./setup');
 const request = require('supertest');
 const app = require('../src/app');
 const Incident = require('../src/models/Incident');
+const { authHeader } = require('./setup');
 
 const HOUR = 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
@@ -52,7 +53,7 @@ describe('GET /api/stats with known data', () => {
   beforeEach(seedStatsData);
 
   it('returns counts by status and severity and the hand-calculable average', async () => {
-    const res = await request(app).get('/api/stats');
+    const res = await request(app).get('/api/stats').set(await authHeader());
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
@@ -72,7 +73,7 @@ describe('GET /api/stats edge cases', () => {
       status: 'open',
     });
 
-    const res = await request(app).get('/api/stats');
+    const res = await request(app).get('/api/stats').set(await authHeader());
 
     expect(res.status).toBe(200);
     expect(res.body.data.byStatus).toEqual({ open: 1, investigating: 0, resolved: 0 });
@@ -81,7 +82,7 @@ describe('GET /api/stats edge cases', () => {
   });
 
   it('returns zeroed counts and null average on an empty database', async () => {
-    const res = await request(app).get('/api/stats');
+    const res = await request(app).get('/api/stats').set(await authHeader());
 
     expect(res.status).toBe(200);
     expect(res.body.data.byStatus).toEqual({ open: 0, investigating: 0, resolved: 0 });

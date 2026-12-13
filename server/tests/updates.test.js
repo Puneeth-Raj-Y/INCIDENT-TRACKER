@@ -5,10 +5,10 @@
 require('./setup');
 const request = require('supertest');
 const app = require('../src/app');
-const { createIncident } = require('./setup');
+const { createIncident, authHeader } = require('./setup');
 
 async function addUpdate(id, body) {
-  return request(app).post(`/api/incidents/${id}/updates`).send(body);
+  return request(app).post(`/api/incidents/${id}/updates`).set(await authHeader()).send(body);
 }
 
 describe('POST /api/incidents/:id/updates', () => {

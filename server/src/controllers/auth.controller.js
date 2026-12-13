@@ -184,6 +184,16 @@ exports.verifyOtp = asyncHandler(async (req, res, next) => {
   });
 });
 
+// GET /api/auth/me (protected, E2 redo) — echoes the authenticated loginId
+// so the frontend can validate a stored token on app load (E4). req.user
+// is set by requireAuth; the account existence/isVerified re-check ran.
+exports.getMe = asyncHandler(async (req, res, next) => {
+  return res.status(200).json({
+    success: true,
+    data: { loginId: req.user.loginId },
+  });
+});
+
 exports.loginLog = asyncHandler(async (req, res, next) => {
   const accounts = await LoginAccount.find({})
     .select('loginId isVerified lastLoginAt createdAt')

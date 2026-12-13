@@ -4,7 +4,7 @@
 require('./setup');
 const request = require('supertest');
 const app = require('../src/app');
-const { createIncident } = require('./setup');
+const { createIncident, authHeader } = require('./setup');
 
 async function seedList() {
   await createIncident({ title: 'Alpha payments outage', service: 'payments-api', severity: 'P1', status: 'open' });
@@ -17,7 +17,7 @@ describe('GET /api/incidents filters', () => {
   beforeEach(seedList);
 
   it('filters by status', async () => {
-    const res = await request(app).get('/api/incidents?status=open');
+    const res = await request(app).get('/api/incidents?status=open').set(await authHeader());
 
     expect(res.status).toBe(200);
     expect(res.body.data.pagination.total).toBe(2);
@@ -25,7 +25,7 @@ describe('GET /api/incidents filters', () => {
   });
 
   it('filters by severity', async () => {
-    const res = await request(app).get('/api/incidents?severity=P1');
+    const res = await request(app).get('/api/incidents?severity=P1').set(await authHeader());
 
     expect(res.status).toBe(200);
     expect(res.body.data.pagination.total).toBe(2);
@@ -33,7 +33,7 @@ describe('GET /api/incidents filters', () => {
   });
 
   it('filters by service', async () => {
-    const res = await request(app).get('/api/incidents?service=payments-api');
+    const res = await request(app).get('/api/incidents?service=payments-api').set(await authHeader());
 
     expect(res.status).toBe(200);
     expect(res.body.data.pagination.total).toBe(2);
@@ -41,7 +41,7 @@ describe('GET /api/incidents filters', () => {
   });
 
   it('combines filters (status + severity)', async () => {
-    const res = await request(app).get('/api/incidents?status=open&severity=P1');
+    const res = await request(app).get('/api/incidents?status=open&severity=P1').set(await authHeader());
 
     expect(res.status).toBe(200);
     expect(res.body.data.pagination.total).toBe(1);
@@ -49,7 +49,7 @@ describe('GET /api/incidents filters', () => {
   });
 
   it('returns newest first', async () => {
-    const res = await request(app).get('/api/incidents');
+    const res = await request(app).get('/api/incidents').set(await authHeader());
 
     expect(res.status).toBe(200);
     const titles = res.body.data.incidents.map((i) => i.title);
@@ -66,7 +66,7 @@ describe('GET /api/incidents pagination', () => {
   });
 
   it('paginates with page/limit and reports total + totalPages', async () => {
-    const page1 = await request(app).get('/api/incidents?page=1&limit=2');
+    const page1 = await request(app).get('/api/incidents?page=1&limit=2').set(await authHeader());
     expect(page1.status).toBe(200);
     expect(page1.body.data.incidents).toHaveLength(2);
     expect(page1.body.data.pagination).toEqual({
@@ -76,7 +76,7 @@ describe('GET /api/incidents pagination', () => {
       totalPages: 3,
     });
 
-    const page3 = await request(app).get('/api/incidents?page=3&limit=2');
+    const page3 = await request(app).get('/api/incidents?page=3&limit=2').set(await authHeader());
     expect(page3.body.data.incidents).toHaveLength(1);
     expect(page3.body.data.pagination.page).toBe(3);
   });

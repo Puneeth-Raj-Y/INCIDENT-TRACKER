@@ -18,6 +18,7 @@ const jwt = require('jsonwebtoken');
 const app = require('../src/app');
 const LoginAccount = require('../src/models/LoginAccount');
 const OtpRequest = require('../src/models/OtpRequest');
+const { authHeader } = require('./setup');
 
 function wrongOtpFor(correct) {
   return String(correct) === '000000' ? '111111' : '000000';
@@ -246,7 +247,7 @@ describe('GET /api/auth/login-log', () => {
       .send({ loginId: 'laura12', otp })
       .expect(200);
 
-    const res = await request(app).get('/api/auth/login-log').expect(200);
+    const res = await request(app).get('/api/auth/login-log').set(await authHeader()).expect(200);
 
     expect(res.body.success).toBe(true);
     expect(Array.isArray(res.body.data)).toBe(true);

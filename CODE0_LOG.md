@@ -362,3 +362,48 @@
 - **My changes / corrections:** TODO
 - **Final outcome:** TODO
 - **Commit:** TODO
+
+
+### Entry 15: Phase E2 — Apply requireAuth at router level + /me (redone)
+
+- **Activity type:** Validation & error handling
+- **Goal:** Mount the verified `requireAuth` middleware so incident/stats data can't be read or changed without a valid JWT: router-level application (no future route can be forgotten), protected `GET /api/auth/login-log`, public health + three OTP endpoints, and a new protected `GET /api/auth/me` for frontend token validation on load.
+- **What I asked Code0:** Phase E step E2 per the approved scope: public = `GET /api/health`, `POST /api/auth/register`, `POST /api/auth/request-otp`, `POST /api/auth/verify-otp`; protected = ALL `/api/incidents` routes, `GET /api/stats`, `GET /api/auth/login-log`; apply once at router level (`router.use(requireAuth)`), show the final route table with a Public/Protected column, add `GET /api/auth/me`. Stop after the step; log entry with TODO fields. (This step was redone at the user's request after a first pass: the E2 changes were reverted to HEAD and re-applied cleanly; comments are marked "E2 redo".)
+- **What Code0 produced:**
+  - `server/src/routes/incident.routes.js` — `router.use(requireAuth)` immediately after router creation (all 7 incident routes protected, including any added later).
+  - `server/src/routes/stats.routes.js` — same router-level guard for `GET /api/stats` (stale mount comment also corrected).
+  - `server/src/routes/auth.routes.js` — `requireAuth` on `GET /login-log` and the new `GET /me` route only; the three OTP endpoints stay public (the auth router itself is deliberately not guarded, since login must be reachable logged-out).
+  - `server/src/controllers/auth.controller.js` — new `getMe` handler returning `{ success: true, data: { loginId } }` from `req.user` (populated by `requireAuth`, whose account re-check already ran).
+  - Final route table (Public/Protected): `GET /api/health` + `GET /health` — Public; `POST /api/auth/register` — Public; `POST /api/auth/request-otp` — Public; `POST /api/auth/verify-otp` — Public; `GET /api/auth/login-log` — Protected; `GET /api/auth/me` — Protected; `GET/POST /api/incidents`, `GET/PATCH/DELETE /api/incidents/:id`, `PATCH /api/incidents/:id/status`, `POST /api/incidents/:id/updates` — Protected; `GET /api/stats` — Protected.
+- **Key logic explained:** Router-level `router.use(requireAuth)` was chosen over per-route middleware so protection is the default for anything added to those routers later — a new incident route can't accidentally ship public. The auth router is the deliberate exception: it mixes public entry points (register/request/verify) with protected ones (login-log/me), so the guard is attached per-route there. `/me` returns only the loginId (already proven by the token + account re-check), giving the frontend a cheap, safe way to validate a stored token on load without exposing any account data.
+- **Risks / things to double-check:**
+  - Existing suites now hit 401s until E3 retrofits the token helper — expected, and the next step; no test was run against E2 alone (it would fail by design, and the count that matters is E3's after-fix run).
+  - The web UI (Phase C) already sends the token via the Axios request interceptor, so logged-in browsing keeps working; a logged-out direct API call now gets 401 by design.
+- **How to verify:**
+  1. Route table above vs `server/src/routes/{incident,stats,auth}.routes.js` — guard placement matches.
+  2. After E3: `cd server && npm test` — full suite green with tokens attached; tokenless protected calls return 401.
+- **Verified by me:** TODO
+- **My changes / corrections:** TODO
+- **Final outcome:** TODO
+- **Commit:** TODO
+
+
+### Entry 16: Phase E3 — Tests: token helper + 401 coverage
+
+- **Activity type:** Validation & error handling
+- **Goal:** Make the whole suite pass against the E2-enforced API without weakening any assertion: a test-token helper that creates a verified account, the `Authorization` header added to existing incident/stats requests (setup only), and a new authorization battery proving missing/garbage/wrong-secret/expired/deleted-account tokens are rejected while public routes keep working tokenless.
+- **What I asked Code0:** Phase E step E3 per the approved scope: helper creates a verified `LoginAccount` and returns a signed token; every existing incident/stats/filter/transition/update test sends it via the `Authorization` header with expected values unchanged; new tests for each protected family returning 401 with no token, garbage token, wrong-secret token, expired token (signed past `exp`, no sleeping), and valid token whose account was deleted; `/api/health` and the three public auth routes still work tokenless; report real counts before and after.
+- **What Code0 produced:**
+  - `server/tests/setup.js` — `getAuthToken()`/`authHeader()` helpers: creates a verified `LoginAccount` (unique loginId/email per call), signs an HS256 JWT, caches it per test (accounts are wiped in `afterEach`, so the cache is revalidated against the DB and recreated when missing). Also pins a test `JWT_SECRET` when unset — required because the helper's fallback (`'test-jwt-secret'`) and `requireAuth`'s fallback (`'dev-jwt-secret'`) otherwise disagree in suites that don't set the env (found live: first E3 run was 34 passed / 38 failed, all still-401 in the five retrofitted suites while auth/authz passed).
+  - Retrofit (request setup only — no `expect(...)` line changed): `incidents.test.js`, `filtering.test.js`, `stats.test.js` got `.set(await authHeader())` on each protected request; `transitions.test.js` and `updates.test.js` got it inside their suite-local `changeStatus`/`addUpdate` helpers (one line each covers all call sites); `auth.test.js` got it on the `login-log` request only (its register/request/verify tests are public by design).
+  - `server/tests/authz.test.js` (new, 19 tests): each protected family (incidents list/create, stats, login-log, `/me`) → 401 `Authentication required` with no token; incident sub-resources (get/edit/status/updates/delete) → 401 tokenless; garbage token, wrong-secret token, and expired token (signed with `expiresIn: '-1s'`) → uniform 401 `Invalid or expired token`; header without `Bearer ` prefix → 401 `Authentication required`; valid token + deleted account → 401 (with a same-test sanity 200 before deletion proving the kill); valid token + unverified account → 401; public routes tokenless (`/health` 200, register 201, request-otp 200, verify-otp wrong-code 401 `Invalid OTP` from the endpoint itself); `GET /api/auth/me` → 200 `{loginId}` with token, 401 without.
+- **Key logic explained:** The helper had to be *lazy per test* rather than `beforeAll`-once, because the harness wipes all collections after every test — a token minted in `beforeAll` would point at a deleted account by the second test (which is exactly the deleted-account case the battery now asserts). The secret pin in `setup.js` works because every suite requires `./setup` before `../src/app`, so the env is set before `requireAuth` ever reads its fallback.
+- **Risks / things to double-check:**
+  - The retrofit was verified by the green run, but double-check the diff if you want absolute certainty no assertion moved: `git diff server/tests` should show only `.set(await authHeader())` insertions, helper imports, and the new file.
+  - Authz tests sign expired tokens with a negative `expiresIn` (no sleeping) — `jsonwebtoken` honours past `exp` at verify time, which is what `requireAuth` checks.
+- **How to verify:**
+  1. `cd server && npm test` → **72 passed, 72 total** (7 suites), exit 0 — verified by Code0 this step. Before E3 (user's run after E2): 39 failed / 14 passed, every failure a 401. After: 72/72 (53 pre-existing assertions intact + 19 new).
+- **Verified by me:** TODO
+- **My changes / corrections:** TODO
+- **Final outcome:** TODO
+- **Commit:** TODO
