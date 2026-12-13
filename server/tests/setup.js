@@ -29,6 +29,8 @@ beforeAll(async () => {
 
 afterEach(async () => {
   await Incident.deleteMany({});
+  await LoginAccount.deleteMany({});
+  await OtpRequest.deleteMany({});
 });
 
 afterAll(async () => {
