@@ -310,3 +310,33 @@
 - **My changes / corrections:** TODO
 - **Final outcome:** TODO
 - **Commit:** TODO
+
+
+### Entry 13: Phase D — Review findings and README auth docs
+
+- **Activity type:** Documentation
+- **Goal:** Review the Phase A–C auth implementation for bugs, security gaps, and untested paths; bring the README up to date with the auth system (flow diagram in text, env variables, dev-mode OTP limitation, known limitations). No code changes in this phase — fixes are listed for approval first.
+- **What I asked Code0:** Phase D per spec: list bugs/security gaps/untested paths and wait for approval before changing anything; update the README with the auth flow diagram, env vars, the dev-mode OTP limitation, and known limitations (incident routes not protected server-side, no real email delivery, no account recovery).
+- **What Code0 produced:**
+  - Review findings (from reading the code, severity order):
+    1. **Incident/stats/login-log routes are public** — `requireAuth` is defined but mounted on no route (`app.js`), so the API is fully callable without a token and every loginId is enumerable via `GET /api/auth/login-log`. (Fix already approved as Phase E2.)
+    2. **No rate limiting, no security headers, CORS `*` fallback, unbounded JSON body** — OTP endpoints are brute-forceable beyond the per-OTP attempt cap. (Phase E5.)
+    3. **Hard-coded secret fallbacks** — `OTP_SECRET`/`JWT_SECRET` default to `'dev-otp-secret'`/`'dev-jwt-secret'` when env is unset (`auth.controller.js`, `requireAuth.js`); safe locally, a live hole if deployed without env. Fix proposed (fail fast in production) — **awaiting approval, not changed.**
+    4. **Register leaks account existence** — re-registering an existing loginId returns 201 with that account's email, contradicting the no-enumeration design of `request-otp`/`verify-otp`. Fix proposed (generic response) — **awaiting approval, not changed.**
+    5. **OTP verify race** — find-then-save in `verifyOtp`; concurrent verifies of the same code can both succeed before `consumed=true` lands. Low impact (needs the code); atomic claim proposed — **awaiting approval, not changed.**
+    6. **Timing side-channel on `request-otp`** — unknown accounts answer instantly, known ones do DB writes + HMAC; messages identical, timing is not. Low severity; **noted, mitigation awaiting approval.**
+    7. **Stored token trusted blindly on the client** — no `/api/auth/me` validation and no 401→logout handling yet. (Phase E4.)
+  - Untested paths identified: duplicate register / register probing an existing loginId; numeric (non-string) OTP at verify; expired-and-locked precedence; `requireAuth` itself (dead code until Phase E — covered by E3 tests then); all frontend behaviour (no test runner).
+  - `README.md` updates (docs only): intro's "No authentication" replaced with an accurate OTP-auth summary stating plainly that incident routes are not yet protected server-side; new **Authentication** section (text flow diagram register → request-otp → verify-otp → JWT → Bearer header, endpoint table, OTP rules, token-storage trade-off, dev-mode delivery stand-in warning, enforcement state); server env table gained `OTP_SECRET`/`JWT_SECRET`/`OTP_TTL_SECONDS`/`OTP_DEV_MODE`; Features + API summary gained the auth entries; Tests updated to **53/53 across 6 suites** with the auth suite described; Known limitations now list server-side enforcement pending, no email delivery, no account recovery, no server-side logout invalidation, per-account-only throttling, no authorization granularity; stack table and project structure updated with the auth files. Next entry should be 14.
+- **Key logic explained:** Phase D deliberately separates *review* from *remedy*: every auth claim in the README was worded against the code as read (guard = client-side UX only; `requireAuth` exists but protects nothing), so the docs can't overstate security the tests haven't proven. The findings were graded by exploitability: the public-routes issue (1) and missing throttling (2) are the ones an attacker needs no credentials for, so they head the list and map to approved Phase E steps; the subtler issues (3–6) are real but lower-impact and need the user's go-ahead before any behaviour change, per the phase instruction.
+- **Risks / things to double-check:**
+  - Findings 3–6 remain open until approved: secret fallbacks, register enumeration, verify race, timing side-channel. Phase E steps as scoped do not include 3–6 — they need explicit approval (or folding into an E step) before touching code.
+  - README accuracy is only as fresh as this review; after Phase E changes enforcement, the Authentication/limitations sections must be updated again (planned in E6).
+  - Frontend remains without automated tests — manual click-throughs are the only UI verification.
+- **How to verify:**
+  1. Read the README's Authentication section against `server/src/controllers/auth.controller.js` and `server/src/app.js` — every claim (hash-only storage, TTL/attempts/cooldown, generic messages, devOtp gating, unmounted `requireAuth`) matches the code.
+  2. `git diff --stat` for this phase shows only `README.md` and `CODE0_LOG.md` — no code files changed.
+- **Verified by me:** TODO
+- **My changes / corrections:** TODO
+- **Final outcome:** TODO
+- **Commit:** TODO
