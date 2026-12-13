@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getToken } from '../auth/tokenStore.js';
 
 // Single Axios instance for the whole app.
 // Base URL comes from VITE_API_URL (see client/.env.example); the fallback
@@ -7,6 +8,21 @@ const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
   timeout: 15000,
 });
+
+// Request interceptor: attach the JWT (when logged in) as a Bearer token.
+// Until Phase E the incident routes don't require it, but sending it now
+// means the moment the server enforces auth, the client already complies.
+api.interceptors.request.use(
+  (config) => {
+    const token = getToken();
+    if (token) {
+      config.headers = config.headers || {};
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
 
 // Response error interceptor: normalize every failure into one Error shape
 // so pages only ever handle `err.message`, `err.errors` (server validation
