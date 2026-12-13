@@ -1,4 +1,5 @@
-import { NavLink, Route, Routes, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import DashboardPage from './pages/DashboardPage.jsx';
 import IncidentsPage from './pages/IncidentsPage.jsx';
 import CreateIncidentPage from './pages/CreateIncidentPage.jsx';
@@ -7,8 +8,8 @@ import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import AccessLogPage from './pages/AccessLogPage.jsx';
 import RequireAuth from './auth/RequireAuth.jsx';
-import { hasToken } from './auth/tokenStore.js';
-import { logout } from './api/auth.js';
+import { hasToken, clearToken, markSessionExpired } from './auth/tokenStore.js';
+import { logout, getMe } from './api/auth.js';
 
 function NotFoundPage() {
   return (
@@ -23,10 +24,48 @@ function NotFoundPage() {
 
 export default function App() {
   const navigate = useNavigate();
-  const loggedIn = hasToken();
+  const location = useLocation();
+  const [loggedIn, setLoggedIn] = useState(() => hasToken());
+
+  // E4: validate a stored token on app load via GET /api/auth/me, before
+  // protected pages render their data. Only a 401 ends the session (getMe
+  // already cleared the token + flagged the notice); a network/other
+  // failure leaves the session untouched so a briefly-down backend
+  // doesn't log the user out. The nav re-reads loggedIn when this flips.
+  useEffect(() => {
+    if (!hasToken()) return undefined;
+
+    let cancelled = false;
+    getMe()
+      .then(() => {
+        if (cancelled) return;
+        setLoggedIn(hasToken());
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err && err.status === 401) {
+          clearToken();
+          markSessionExpired();
+          setLoggedIn(false);
+          navigate('/login', { replace: true });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // Runs once on mount; route-level 401s are handled by the interceptor.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep the nav's login state in sync after login/logout redirects.
+  useEffect(() => {
+    setLoggedIn(hasToken());
+  }, [location.pathname]);
 
   function handleLogout() {
     logout();
+    setLoggedIn(false);
     navigate('/login');
   }
 
@@ -85,7 +124,7 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
 
-          {/* Protected pages (client guard; server enforcement in Phase E) */}
+          {/* Protected pages (client guard + server requireAuth since E2) */}
           <Route
             path="/"
             element={

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { requestOtp, verifyOtp } from '../api/auth.js';
+import { consumeSessionExpired } from '../auth/tokenStore.js';
 import ErrorMessage from '../components/ErrorMessage.jsx';
 
 const OTP_TTL_SECONDS = 120; // cosmetic mirror of the server's OTP_TTL_SECONDS
@@ -37,6 +38,16 @@ export default function LoginPage() {
   const [verifying, setVerifying] = useState(false);
 
   const timerRef = useRef(null);
+
+  // E4: if we arrived here because a protected call got a 401 (session
+  // expired), the interceptor/App validation flagged it — show the notice
+  // once, then clear it so a plain visit to /login doesn't repeat it.
+  const [sessionExpiredNotice, setSessionExpiredNotice] = useState(false);
+  useEffect(() => {
+    if (consumeSessionExpired()) {
+      setSessionExpiredNotice(true);
+    }
+  }, []);
 
   function stopTimer() {
     if (timerRef.current) {
@@ -118,6 +129,12 @@ export default function LoginPage() {
   return (
     <div>
       <h1 className="page-title">Log in</h1>
+
+      {sessionExpiredNotice && (
+        <div className="error-banner" role="alert">
+          Session expired, please log in again.
+        </div>
+      )}
 
       {error && <ErrorMessage error={error} />}
 

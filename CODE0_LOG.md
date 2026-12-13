@@ -407,3 +407,28 @@
 - **My changes / corrections:** TODO
 - **Final outcome:** TODO
 - **Commit:** TODO
+
+
+### Entry 17: Phase E4 — Frontend 401 handling and token validation
+
+- **Activity type:** Validation & error handling
+- **Goal:** Align the client with the E2-enforced API: a 401 on a protected call clears the token, redirects to `/login`, and shows "Session expired, please log in again"; a stored token is validated against `GET /api/auth/me` on app load; wrong-OTP and other non-401 errors keep their existing handling; logout clears the token everywhere.
+- **What I asked Code0:** Phase E step E4 per the approved scope: Axios request interceptor already attaches the token; a response interceptor that gets 401 on a protected call clears the token, redirects to `/login`, shows the session-expired message, and must NOT log out on 400/404; on app load call `GET /api/auth/me` to validate a stored token before rendering protected pages; Logout clears the token everywhere stored.
+- **What Code0 produced:**
+  - `client/src/auth/tokenStore.js` — added a one-shot session-expired flag in `sessionStorage` (`markSessionExpired()` / `consumeSessionExpired()`) so the notice survives the redirect to `/login` and shows exactly once.
+  - `client/src/api/axios.js` — response interceptor gained an E4 branch: on `401` whose request URL is NOT under `/auth/`, it calls `clearToken()`, sets the expired flag, and hard-redirects (`window.location.assign('/login')`, skipped if already there), while still rejecting with the normalized error (`status: 401`) so in-flight page code settles gracefully. Auth-endpoint 401s (wrong OTP, locked, expired OTP) never enter this branch — they remain ordinary errors the login page displays. 400/404/network handling is byte-identical to before. (The request interceptor's stale Phase C comment was also refreshed.)
+  - `client/src/api/auth.js` — new `getMe()`: calls `GET /auth/me`; on 401 it clears the token + flags the notice and rethrows (since `/me` is an `/auth/` URL the interceptor deliberately does not fire for it); on network/other failures it rethrows *without* clearing — a briefly-down backend must not log the user out. `logout()` verified to clear memory + `sessionStorage` via `clearToken()`.
+  - `client/src/App.jsx` — on mount, if a token exists, validates it via `getMe()`; on 401 clears + flags + navigates to `/login` (replace); cancellation-guarded. Nav login state is now React state synced on route changes (via `useLocation`), replacing the render-time `hasToken()` read, and the stale "server enforcement in Phase E" comment updated. Protected routes remain wrapped in `RequireAuth` (now a second layer behind real server enforcement).
+  - `client/src/pages/LoginPage.jsx` — on mount consumes the expired flag once and renders "Session expired, please log in again." in the error banner.
+- **Key logic explained:** The interceptor scope is the crux: `/auth/verify-otp` *legitimately* returns 401 for a wrong OTP, so "401 ⇒ logout" can only apply to non-auth URLs — anything else would bounce users mid-login and swallow the attempts-remaining message. `/me` needed its own 401 handling for the mirror reason: it lives under `/auth/`, so the interceptor ignores it, and `getMe()` performs the same clear+flag itself, with `App.jsx` doing the navigation. Transient failures (network error, 500) deliberately do *not* clear the token — only a definitive 401 from the server ends a session.
+- **Risks / things to double-check:**
+  - The hard redirect (`window.location.assign`) on a protected-call 401 reloads the SPA; in-flight page state is discarded, which is intended for an ended session but worth knowing.
+  - If several protected requests fail at once (e.g. dashboard firing stats+list), the first 401 clears+redirects; the rest settle as rejected promises against an unmounted tree — harmless, but the console may show cancelled-request noise.
+  - Browser-level verification (expire a token, watch the redirect + notice; stop the backend, confirm no logout) remains a manual click-through — `npm run build` passing is the automated evidence for this step.
+- **How to verify:**
+  1. `cd client && npm run build` → clean build (verified by Code0 this step: 110 modules, JS 251.90 kB / gzip 82.55 kB, exit 0).
+  2. With the server running: log in, then delete the account server-side (or wait out/corrupt the token) and reload → redirected to `/login` with "Session expired, please log in again."; wrong OTP on the login page still shows the server's attempts message with no redirect; stopping the backend and reloading shows the backend-down banner, NOT a logout.
+- **Verified by me:** TODO
+- **My changes / corrections:** TODO
+- **Final outcome:** TODO
+- **Commit:** TODO

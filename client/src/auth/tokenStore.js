@@ -66,3 +66,31 @@ export function clearToken() {
     // ignore
   }
 }
+
+// --- Session-expired notice (E4) -------------------------------------------
+// When the server rejects a token (401 on a protected call), the Axios
+// interceptor clears the token, sets this one-shot flag, and redirects to
+// /login. The login page consumes it once to show "Session expired, please
+// log in again." Kept in sessionStorage so it survives the redirect.
+const SESSION_EXPIRED_KEY = 'incident-tracker-session-expired';
+
+export function markSessionExpired() {
+  try {
+    sessionStorage.setItem(SESSION_EXPIRED_KEY, '1');
+  } catch (_) {
+    // ignore — the redirect to /login still happens without the notice
+  }
+}
+
+export function consumeSessionExpired() {
+  try {
+    const flag = sessionStorage.getItem(SESSION_EXPIRED_KEY);
+    if (flag) {
+      sessionStorage.removeItem(SESSION_EXPIRED_KEY);
+      return true;
+    }
+  } catch (_) {
+    // ignore
+  }
+  return false;
+}

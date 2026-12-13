@@ -1,5 +1,5 @@
 import api from './axios.js';
-import { setToken, clearToken } from '../auth/tokenStore.js';
+import { setToken, clearToken, markSessionExpired } from '../auth/tokenStore.js';
 
 // Auth API functions (Phase B backend). Same envelope + normalized-error
 // handling as incidents.js. Note: there is no email provider — in dev mode
@@ -36,6 +36,28 @@ export async function verifyOtp(payload) {
 export async function getLoginLog() {
   const res = await api.get('/auth/login-log');
   return res.data.data;
+}
+
+// GET /api/auth/me (protected, E2) — validates the stored token on app
+// load and returns { loginId }. E4 handling:
+//   - 401            -> handled by the Axios interceptor (clear + redirect
+//                       + "Session expired" notice); rethrown to the caller.
+//   - network/other  -> rethrown WITHOUT clearing the token — a transient
+//                       failure (backend briefly down) must not log the
+//                       user out. App.jsx decides on that basis.
+// Note: /me is under /auth/, so the interceptor's non-auth scope does not
+// fire for it; App.jsx performs the same clear+flag+redirect itself on 401.
+export async function getMe() {
+  try {
+    const res = await api.get('/auth/me');
+    return res.data.data;
+  } catch (err) {
+    if (err && err.status === 401) {
+      clearToken();
+      markSessionExpired();
+    }
+    throw err;
+  }
 }
 
 // Clears the session token everywhere it is stored (memory + sessionStorage).
